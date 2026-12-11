@@ -1,0 +1,23 @@
+// swift-tools-version:5.9
+// Tests of the pure list logic (no simulator needed): `swift test` in this folder.
+// The app itself is built from GoodsList.xcodeproj.
+import PackageDescription
+
+let package = Package(
+    name: "GoodsListLogic",
+    platforms: [.macOS(.v13)],
+    targets: [
+        .target(
+            name: "GoodsListLogic",
+            path: "GoodsList",
+            exclude: [
+                "APIClient.swift", "AppModel.swift", "Assets.xcassets", "EmojiPicker.swift", "Info.plist",
+                "KeychainStore.swift", "Links.swift", "ListQueue.swift", "ListView.swift", "OfflineStore.swift",
+                "PhotoProcessor.swift", "PhotoViews.swift", "RootView.swift", "SettingsView.swift",
+                "GoodsListApp.swift", "Suggestions.swift", "de.lproj", "en.lproj",
+            ],
+            sources: ["Models.swift", "PendingOps.swift", "LocalLists.swift", "OfflineState.swift"]
+        ),
+        .testTarget(name: "GoodsListLogicTests", dependencies: ["GoodsListLogic"], path: "Tests"),
+    ]
+)
