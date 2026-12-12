@@ -1,0 +1,30 @@
+name: iOS build
+
+on:
+  push:
+    branches: [main]
+    paths: ["iOS/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["iOS/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+# Least privilege: the jobs only read the repository (the release job sets its own).
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Logic tests
+        working-directory: iOS
+        run: swift test
+      - name: Build (simulator, no signing)
+        working-directory: iOS
+        run: |
+          xcodebuild build \
+            -project GoodsList.xcodeproj \
+            -scheme GoodsList \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO
