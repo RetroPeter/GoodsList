@@ -1,0 +1,43 @@
+# GoodsList - ready-to-run setup. Start with:  docker compose up -d
+services:
+  goodslist:
+    image: ghcr.io/retropeter/goodslist:${TAG:-latest}
+    container_name: goodslist
+    ports:
+      # Behind a reverse proxy on the same machine use "127.0.0.1:8080:8080".
+      - "8080:8080"
+    environment:
+      # Private server for family/friends: no privacy notice needed.
+      # Public server: set GOODSLIST_PRIVACY=on plus operator + contact.
+      GOODSLIST_PRIVACY: ${GOODSLIST_PRIVACY:-off}
+      GOODSLIST_OPERATOR: ${GOODSLIST_OPERATOR:-}
+      GOODSLIST_CONTACT: ${GOODSLIST_CONTACT:-}
+      # Only needed when share links should use another address.
+      GOODSLIST_API_URL: ${GOODSLIST_API_URL:-}
+      GOODSLIST_SHARE_URL: ${GOODSLIST_SHARE_URL:-}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1,::1,172.16.0.0/12}
+    volumes:
+      # Database and photos. A named volume needs no manual permissions.
+      - goodslist-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  goodslist-data:
+    name: goodslist-data
