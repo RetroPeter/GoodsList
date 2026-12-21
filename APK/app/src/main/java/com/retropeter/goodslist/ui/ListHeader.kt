@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -66,17 +65,19 @@ internal fun ListHeader(
         Column(
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 16.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { selector(ink) }
-                cloudOf(state)?.let { cloud -> CloudButton(cloud) { onCloud(cloud) } }
-                IconButton(onClick = onSettings) {
-                    Icon(painterResource(R.drawable.ic_tune), contentDescription = stringResource(R.string.action_settings))
+                // Two separate buttons: connection and settings.
+                cloudOf(state)?.let { cloud ->
+                    HeaderSquare(cloud.icon, cloud.label, cloudTint(cloud)) { onCloud(cloud) }
+                    Spacer(Modifier.width(8.dp))
                 }
+                HeaderSquare(R.drawable.ic_settings, R.string.action_settings, MaterialTheme.colorScheme.onSurface, onSettings)
             }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -113,26 +114,31 @@ private fun HeaderButton(icon: Int, label: Int, ink: Color, onClick: () -> Unit)
     }
 }
 
-/** On a card-colored square, so green and red also read on the navy header. */
 @Composable
-private fun CloudButton(cloud: Cloud, onClick: () -> Unit) {
+private fun cloudTint(cloud: Cloud): Color {
     val palette = LocalPalette.current
     val colors = MaterialTheme.colorScheme
-    val tint = when (cloud) {
+    return when (cloud) {
         Cloud.DONE -> palette.ok
         Cloud.SYNCING -> colors.onSurface
         Cloud.OFFLINE -> colors.onSurfaceVariant
         Cloud.ERROR -> palette.accentText
     }
+}
+
+/** Card-colored square, so green and red also read on the navy header. */
+@Composable
+private fun HeaderSquare(icon: Int, label: Int, tint: Color, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.small,
         color = colors.surfaceContainer,
         border = BorderStroke(1.dp, colors.outlineVariant),
-        modifier = Modifier.padding(horizontal = 4.dp).size(40.dp),
+        modifier = Modifier.size(40.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(painterResource(cloud.icon), contentDescription = stringResource(cloud.label), tint = tint)
+            Icon(painterResource(icon), contentDescription = stringResource(label), tint = tint)
         }
     }
 }

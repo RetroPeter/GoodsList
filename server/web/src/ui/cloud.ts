@@ -1,10 +1,10 @@
 import type { Controller } from "../controller";
 import { ApiError } from "../api";
 import type { Key } from "../i18n";
-import { button, text, cloudIcon, type CloudName } from "./dom";
+import { button, text, materialIcon, type MaterialName } from "./dom";
 
 type State = "done" | "running" | "offline" | "error";
-const LOOK: Record<State, [CloudName, Key]> = {
+const LOOK: Record<State, [MaterialName, Key]> = {
   done: ["done", "syncDone"],
   running: ["sync", "syncRunning"],
   offline: ["off", "syncOffline"],
@@ -35,7 +35,7 @@ export function cloudButton(c: Controller, cls: string): HTMLButtonElement {
     "cloud " + cls,
   );
   b.dataset.state = now;
-  b.append(cloudIcon(glyph));
+  b.append(materialIcon(glyph));
   b.setAttribute("aria-label", label);
   b.title = label;
   return b;

@@ -39,7 +39,7 @@ The apps carry the same font files and license texts.
 
 | Component | License |
 |---|---|
-| Material Icons by Google: cloud_done, cloud_sync, cloud_off (connection cloud); on Android also tune, image, share | Apache License 2.0 |
+| Material Icons by Google: cloud_done, cloud_sync, cloud_off (connection cloud); settings (gear) on all platforms; on Android also image, share | Apache License 2.0 |
 
 ## Before each release
 

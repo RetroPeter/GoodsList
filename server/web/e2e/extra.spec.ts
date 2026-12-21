@@ -162,3 +162,16 @@ test("an item draft survives disconnecting and reconnecting", async ({
     "Ungespeicherter Entwurf",
   );
 });
+
+test("info dialog names the version and links the source", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Dein Name").fill("Anna");
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await page.getByRole("button", { name: "Info", exact: true }).click();
+  const dlg = page.getByRole("dialog", { name: "Über GoodsList" });
+  await expect(dlg.getByText(/^Version \d+\.\d+\.\d+/)).toBeVisible();
+  await expect(dlg.getByRole("link", { name: "Quellcode" })).toHaveAttribute(
+    "href",
+    "https://github.com/RetroPeter/GoodsList",
+  );
+});

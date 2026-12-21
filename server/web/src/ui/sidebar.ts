@@ -1,7 +1,7 @@
 import type { Controller } from "../controller";
-import { el, button, text, icon, type IconName } from "./dom";
+import { el, button, text, icon, materialIcon } from "./dom";
 import { createList, joinList, settings } from "./dialogs";
-import { privacy } from "./privacy";
+import { about } from "./about";
 import { cloudButton } from "./cloud";
 
 /** Logo with the small "shopping list" line above the name. */
@@ -22,13 +22,17 @@ export function brand(c: Controller, cls: string): HTMLElement {
   );
 }
 
-function sideButton(name: IconName, label: string, action: () => unknown) {
+function sideButton(
+  glyph: SVGSVGElement,
+  label: string,
+  action: () => unknown,
+) {
   const b = button("", action, "side-button");
-  b.append(icon(name, 18), el("span", "", label));
+  b.append(glyph, el("span", "", label));
   return b;
 }
 
-/** Left column: all lists, new and join, settings and privacy. In narrow
+/** Left column: all lists, new and join, settings and info. In narrow
  * windows it is the drop-down menu; `picked` closes it after a choice. */
 export function sidebar(
   c: Controller,
@@ -69,35 +73,33 @@ export function sidebar(
       "div",
       "side-actions",
       sideButton(
-        "plus",
+        icon("plus", 18),
         text(c, "newList"),
         pick(() => createList(c)),
       ),
       sideButton(
-        "link",
+        icon("link", 18),
         text(c, "join"),
         pick(() => joinList(c)),
       ),
     ),
   );
-  const footer = el(
-    "div",
-    "side-footer",
-    sideButton(
-      "settings",
-      text(c, "settings"),
-      pick(() => settings(c)),
+  nav.append(
+    el(
+      "div",
+      "side-footer",
+      sideButton(
+        materialIcon("settings", 18),
+        text(c, "settings"),
+        pick(() => settings(c)),
+      ),
+      sideButton(
+        materialIcon("info", 18),
+        text(c, "info"),
+        pick(() => about(c)),
+      ),
     ),
   );
-  if (c.info?.privacy)
-    footer.append(
-      sideButton(
-        "privacy",
-        text(c, "privacy"),
-        pick(() => privacy(c)),
-      ),
-    );
-  nav.append(footer);
   return nav;
 }
 

@@ -221,9 +221,6 @@ export function mountApp(root: HTMLElement, c: Controller) {
         ),
       );
     else listPage(main);
-    const source = el("a", "", text(c, "source"));
-    source.href = "https://github.com/RetroPeter/GoodsList";
-    main.append(el("footer", "app-footer", source));
     const shell = el(
       "div",
       "app-shell",

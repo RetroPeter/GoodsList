@@ -594,16 +594,6 @@ small {
   margin: 12vh auto 0;
   text-align: center;
 }
-.app-footer {
-  display: flex;
-  justify-content: center;
-  gap: 18px;
-  padding-top: 36px;
-  font-size: 0.8rem;
-}
-.app-footer a {
-  color: var(--muted);
-}
 
 /* Welcome: everything centered, like the apps */
 .welcome-shell {
@@ -1239,4 +1229,39 @@ textarea:focus-visible {
       transform: translateY(0);
     }
   }
+}
+
+/* Info dialog */
+.about-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.about-logo {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 8px;
+}
+.about-title {
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+.about-text {
+  text-align: center;
+}
+.about-coffee {
+  text-decoration: none;
+}
+.about-center,
+.about-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.about-links .button {
+  text-decoration: none;
 }

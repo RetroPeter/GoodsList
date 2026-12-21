@@ -59,13 +59,13 @@ struct GoodsListView: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { listMenu }
+                // Two separate buttons: connection and settings.
+                ToolbarItem(placement: .topBarTrailing) { cloudButton }
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 6) {
-                        cloudButton
-                        Button { sheet = .settings } label: { Image(systemName: "slider.horizontal.3") }
-                            .foregroundStyle(Palette.onHeader)
-                            .accessibilityLabel("Einstellungen")
+                    Button { sheet = .settings } label: {
+                        headerSquare("Settings", color: Palette.ink)
                     }
+                    .accessibilityLabel("Einstellungen")
                 }
             }
             .sheet(item: $sheet) { active in
@@ -181,18 +181,22 @@ struct GoodsListView: View {
                 }
                 Task { try? await model.refresh() }
             } label: {
-                Image(cloud.image)
-                    .renderingMode(.template)
-                    .resizable()
-                    .frame(width: 22, height: 22)
-                    .foregroundStyle(cloud.color)
-                    .frame(width: 36, height: 36)
-                    // Card-colored, so green also reads on the navy header.
-                    .background(Palette.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Palette.line))
+                headerSquare(cloud.image, color: cloud.color)
             }
             .accessibilityLabel(cloud.label)
         }
+    }
+
+    /// Card-colored square on the navy header, so green and red also read there.
+    private func headerSquare(_ image: String, color: Color) -> some View {
+        Image(image)
+            .renderingMode(.template)
+            .resizable()
+            .frame(width: 22, height: 22)
+            .foregroundStyle(color)
+            .frame(width: 36, height: 36)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Palette.line))
     }
 
     @ViewBuilder private var offlineBanner: some View {

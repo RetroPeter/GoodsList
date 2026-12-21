@@ -13,6 +13,16 @@ const en = {
   addPhoto: "Add photo",
   amountShort: "Amount",
   counts: "{open} open · {done} done",
+  about: "About GoodsList",
+  info: "Info",
+  version: "Version {version}",
+  aboutCoffee:
+    "If you want to support the project, I’m happy about a coffee. GoodsList stays free of charge and free software.",
+  aboutLicence:
+    "Free software under the GNU Affero General Public License, version 3.",
+  aboutSource: "Source code",
+  aboutReport: "Report a problem",
+  licenses: "Licenses",
   photosShort: "Photos",
   syncDone: "Connected",
   syncRunning: "Loading",
@@ -154,7 +164,6 @@ const en = {
   bundleKnown: "You already have all lists of this link.",
   shareListGone: "One of the lists no longer exists.",
   bundle_not_found: "This link has expired or is invalid.",
-  source: "GitHub",
   pull: "Pull down to refresh",
   checking: "Checking…",
 };
@@ -172,6 +181,16 @@ const de: Record<keyof typeof en, string> = {
   addPhoto: "Foto hinzufügen",
   amountShort: "Menge",
   counts: "{open} offen · {done} erledigt",
+  about: "Über GoodsList",
+  info: "Info",
+  version: "Version {version}",
+  aboutCoffee:
+    "Wenn du das Projekt unterstützen willst, freue ich mich über einen Kaffee. GoodsList bleibt kostenlos und freie Software.",
+  aboutLicence:
+    "Freie Software unter der GNU Affero General Public License, Version 3.",
+  aboutSource: "Quellcode",
+  aboutReport: "Problem melden",
+  licenses: "Lizenzen",
   photosShort: "Fotos",
   syncDone: "Verbunden",
   syncRunning: "Lädt",
@@ -317,7 +336,6 @@ const de: Record<keyof typeof en, string> = {
   bundleKnown: "Du hast bereits alle Listen dieses Links.",
   shareListGone: "Eine der Listen existiert nicht mehr.",
   bundle_not_found: "Dieser Link ist abgelaufen oder ungültig.",
-  source: "GitHub",
   pull: "Zum Aktualisieren nach unten ziehen",
   checking: "Wird geprüft…",
 };
