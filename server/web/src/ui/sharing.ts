@@ -7,7 +7,7 @@ import {
   formatCode,
   normalizeBundle,
 } from "../links";
-import { shareErrorText } from "../i18n";
+import { shareErrorText, type Key } from "../i18n";
 import { el, button, dialog, text, notify } from "./dom";
 
 const MAX_LISTS = 20;
@@ -18,6 +18,7 @@ export function share(c: Controller, mode: "share" | "code" = "share") {
   if (!candidates.length) return;
   c.clearShareCache();
   const d = dialog(c, text(c, "share"));
+  d.node.classList.add("share");
   const picks = new Map(candidates.map((m, i) => [m.code, i < MAX_LISTS]));
   const box = el(
     "fieldset",
@@ -26,49 +27,29 @@ export function share(c: Controller, mode: "share" | "code" = "share") {
   );
   const hint = el("p", "muted");
   hint.setAttribute("aria-live", "polite");
-  let view: "link" | "qr" = "link";
-  const linkTab = button(
-    text(c, "shareLink"),
-    () => {
-      view = "link";
-      void draw();
-    },
-    "segment",
+  const qr = el("canvas", "qr");
+  qr.setAttribute("role", "img");
+  qr.setAttribute("aria-label", text(c, "qr"));
+  const qrBox = el("div", "share-qr", qr);
+  const link = copyField(c, "shareLink", "copyLink");
+  const code = copyField(c, "code", "copyCode");
+  const card = el(
+    "div",
+    "share-card",
+    qrBox,
+    el("div", "share-fields", link.row, code.row),
   );
-  const qrTab = button(
-    text(c, "qr"),
-    () => {
-      view = "qr";
-      void draw();
-    },
-    "segment",
-  );
-  const toggle = el("div", "segmented", linkTab, qrTab);
-  toggle.setAttribute("role", "group");
-  const output = el("div", "share-output");
+  const note = el("p", "muted");
   const error = el("p", "error");
   error.setAttribute("role", "alert");
-  const native = el("a", "button subtle", text(c, "openApp"));
-  // The resolved link and the codes it was made for. Copy and Share use
-  // it synchronously, so clipboard and share sheet run within the click's
-  // user activation; without one they request the link again first.
+  const native = el("a", "about-link", text(c, "openApp"));
+  // The resolved link and the codes it was made for. Share uses it
+  // synchronously, so the share sheet runs within the click's user
+  // activation; without one it requests the link again first.
   let ready: { codes: string[]; link: string } | null = null;
-  const copy = button(text(c, "copy"), async () => {
-    if (!ready) return void draw();
-    const { link } = ready;
-    try {
-      await navigator.clipboard.writeText(link);
-      notify(c, "copied");
-    } catch {
-      const area = output.querySelector("textarea");
-      area?.focus();
-      area?.select();
-    }
-  });
   const send = button(text(c, "share"), async () => {
     if (!ready) return void draw();
-    const { codes, link } = ready;
-    const names = codes.map(
+    const names = ready.codes.map(
       (code) => candidates.find((m) => m.code === code)!.name,
     );
     try {
@@ -78,7 +59,7 @@ export function share(c: Controller, mode: "share" | "code" = "share") {
           names.length === 1
             ? text(c, "shareBody") + " „" + names[0] + "“"
             : text(c, "shareListsBody") + ": " + names.join(", "),
-        url: link,
+        url: ready.link,
       });
     } catch {
       /* Cancel leaves copy controls available. */
@@ -92,12 +73,10 @@ export function share(c: Controller, mode: "share" | "code" = "share") {
       picks.set(m.code, input.checked);
       void draw();
     });
-    box.append(el("label", "check", input, m.name));
+    box.append(el("label", "share-chip", input, el("span", "", m.name)));
   }
   const selected = () =>
     candidates.map((m) => m.code).filter((code) => picks.get(code));
-  const usable = (codes: string[]) =>
-    codes.length > 0 && codes.length <= MAX_LISTS;
   const pending = new Map<string, Promise<string>>();
   const linkFor = (codes: string[]) => {
     const key = codes.join(",");
@@ -108,18 +87,6 @@ export function share(c: Controller, mode: "share" | "code" = "share") {
     }
     return p;
   };
-  async function current(
-    codes: string[],
-    stale: () => boolean,
-  ): Promise<string | null> {
-    error.textContent = "";
-    try {
-      return await linkFor(codes);
-    } catch (e) {
-      if (!stale()) error.textContent = shareErrorText(c.prefs.language, e);
-      return null;
-    }
-  }
   let request = 0;
   async function draw() {
     const codes = selected();
@@ -130,64 +97,87 @@ export function share(c: Controller, mode: "share" | "code" = "share") {
       : candidates.length > MAX_LISTS && codes.length >= MAX_LISTS
         ? text(c, "shareMax")
         : "";
-    linkTab.setAttribute("aria-pressed", String(view === "link"));
-    qrTab.setAttribute("aria-pressed", String(view === "qr"));
-    const ok = usable(codes);
-    linkTab.disabled = qrTab.disabled = !ok;
-    copy.disabled = send.disabled = true;
     ready = null;
-    native.hidden = true;
+    send.disabled = true;
+    native.hidden = card.hidden = true;
+    error.textContent = note.textContent = "";
     const mine = ++request;
-    output.replaceChildren(ok ? el("progress", "") : "");
-    if (!ok) {
-      error.textContent = "";
+    if (!codes.length || codes.length > MAX_LISTS) return;
+    card.hidden = false;
+    card.setAttribute("aria-busy", "true");
+    link.set(null);
+    code.set(null);
+    let url: string;
+    try {
+      url = await linkFor(codes);
+    } catch (e) {
+      if (mine !== request) return;
+      card.hidden = true;
+      error.textContent = shareErrorText(c.prefs.language, e);
       return;
+    } finally {
+      if (mine === request) card.removeAttribute("aria-busy");
     }
-    const link = await current(codes, () => mine !== request);
     if (mine !== request) return;
-    output.replaceChildren();
-    copy.disabled = send.disabled = false;
-    if (!link) return;
-    ready = { codes, link };
+    ready = { codes, link: url };
+    send.disabled = false;
+    link.set(url);
+    // A typed code joins one list; a bundle exists only as a link.
+    code.row.hidden = codes.length > 1;
+    if (codes.length === 1) code.set(formatCode(codes[0]));
+    note.textContent = text(
+      c,
+      codes.length > 1 ? "joinBodyBundle" : "joinBody",
+    );
     const api = safeHttp(c.info?.api_url ?? null) ?? c.base;
-    const token =
-      codes.length > 1 ? normalizeBundle(new URL(link).hash.slice(1)) : null;
-    native.href = token
-      ? makeAppBundleLink(api, token)
-      : makeAppLink(api, codes[0]);
+    native.href =
+      codes.length > 1
+        ? makeAppBundleLink(api, normalizeBundle(new URL(url).hash.slice(1))!)
+        : makeAppLink(api, codes[0]);
     native.hidden = false;
-    if (view === "qr") {
-      const canvas = el("canvas", "qr");
-      canvas.setAttribute("aria-label", text(c, "qr"));
-      output.append(canvas);
-      void QRCode.toCanvas(canvas, link, {
-        width: 280,
-        margin: 2,
-        errorCorrectionLevel: "M",
-      }).catch(() =>
-        canvas.replaceWith(el("p", "error", text(c, "http_error"))),
-      );
-    } else {
-      const area = el("textarea", "share-link");
-      area.readOnly = true;
-      area.value = link;
-      area.setAttribute("aria-label", text(c, "shareLink"));
-      output.append(area);
-    }
+    void QRCode.toCanvas(qr, url, {
+      width: 220,
+      margin: 1,
+      errorCorrectionLevel: "M",
+      color: { dark: "#16324f", light: "#ffffff" },
+    }).catch(() => (error.textContent = text(c, "http_error")));
   }
-  d.body.append(
-    box,
-    hint,
-    toggle,
-    output,
-    error,
-    el("p", "", text(c, "joinBody")),
-    native,
-  );
-  d.actions.append(copy);
+  d.body.append(box, hint, card, error, note);
+  d.actions.append(native);
   if ("share" in navigator) d.actions.append(send);
   d.actions.append(button(text(c, "close"), d.close));
   void draw();
+}
+
+/** A read-only value with its own copy button; the label names it for
+ * screen readers and tests, the button says what it copies. */
+function copyField(c: Controller, label: Key, action: Key) {
+  const input = el("input", "share-value");
+  input.readOnly = true;
+  input.setAttribute("aria-label", text(c, label));
+  const copy = button(text(c, "copy"), async () => {
+    try {
+      await navigator.clipboard.writeText(input.value);
+      notify(c, "copied");
+    } catch {
+      input.focus();
+      input.select();
+    }
+  });
+  copy.setAttribute("aria-label", text(c, action));
+  const row = el(
+    "div",
+    "share-field",
+    el("span", "share-label", text(c, label)),
+    el("div", "share-input", input, copy),
+  );
+  return {
+    row,
+    set(value: string | null) {
+      input.value = value ?? "";
+      copy.disabled = value === null;
+    },
+  };
 }
 
 function showCode(c: Controller) {

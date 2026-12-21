@@ -29,6 +29,7 @@
     <string name="join_title_named">Join “%s”?</string>
     <string name="join_checking">Checking the link…</string>
     <string name="join_body">Everyone with the link or code can read and change this list.</string>
+    <string name="join_body_bundle">Everyone with this link can read and change the lists. A link for several lists expires after a while (7 days by default).</string>
     <string name="join_confirm">Join</string>
     <string name="join_server">Server: %s</string>
     <string name="join_server_switch">This link belongs to another server – the app switches to it.</string>
@@ -82,7 +83,6 @@
     <string name="share_title">Share</string>
     <string name="share_lists">Lists to share</string>
     <string name="share_link">Link</string>
-    <string name="share_qr">QR code</string>
     <string name="share_none">Select at least one list</string>
     <string name="share_max">At most 20 lists per link</string>
     <string name="share_list_gone">One of the lists no longer exists.</string>
@@ -254,6 +254,8 @@ Valid: %3$s – %4$s</string>
     <string name="sync_offline_message">Server not reachable – changes will be synced later</string>
     <string name="about_title">About GoodsList</string>
     <string name="about_version">Version %1$s</string>
+    <string name="about_support">Support</string>
+    <string name="about_free">Free software</string>
     <string name="about_coffee">If you want to support the project, I’m happy about a coffee. GoodsList stays free of charge and free software.</string>
     <string name="about_licence">Free software under the GNU Affero General Public License, version 3.</string>
     <string name="about_source">Source code</string>

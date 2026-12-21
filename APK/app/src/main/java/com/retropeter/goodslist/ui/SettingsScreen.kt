@@ -3,9 +3,6 @@
 package com.retropeter.goodslist.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.ui.unit.sp
-import androidx.compose.material3.Surface
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +52,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.retropeter.goodslist.AppError
 import com.retropeter.goodslist.LOCAL_SERVER
@@ -110,40 +109,51 @@ fun SettingsScreen(
             )
         },
     ) {
-        SettingsCard(R.string.settings_group_personal) {
+        TitledCard(R.string.settings_group_personal) {
             NameField(name, onName = { name = it })
             lookControls(true)
             SwitchRow(R.string.settings_swipe_title, R.string.settings_swipe_hint, swipeGestures, onSwipeGestures)
         }
-        SettingsCard(R.string.settings_group_server) {
+        TitledCard(R.string.settings_group_server) {
             SwitchRow(R.string.settings_server_title, R.string.settings_server_hint, useServer, { useServer = it }, enabled = !busy)
             if (useServer) ServerField(url, { url = it }, urlValid, onDone = save)
         }
-        if (listCode != null) {
-            SettingsCard(R.string.settings_group_list) {
-                if (!listLocal) {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.settings_list_code), modifier = Modifier.weight(1f))
-                        SelectionContainer {
-                            Text(
-                                ShareLinks.formatCode(listCode),
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    WideTextButton(R.string.action_share, onShare)
-                }
-                WideTextButton(R.string.action_library, onLibrary)
-                if (!listLocal) WideTextButton(R.string.action_leave) { confirmLeave = true }
-            }
-        }
+        // Saves the cards above; the list actions below take effect at once.
         Button(onClick = save, enabled = valid, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Text(stringResource(R.string.dialog_save))
         }
         BusyAndError(busy, error)
-        SettingsCard(R.string.settings_group_about) {
-            WideTextButton(R.string.about_title) { showAbout = true }
+        if (listCode != null) {
+            TitledCard(R.string.settings_group_list) {
+                if (!listLocal) {
+                    Column {
+                        Text(
+                            stringResource(R.string.settings_list_code),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        SelectionContainer {
+                            Text(
+                                ShareLinks.formatCode(listCode),
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.bodyLarge,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                    HorizontalDivider()
+                    NavRow(R.drawable.ic_share, R.string.action_share, onClick = onShare)
+                    HorizontalDivider()
+                }
+                NavRow(R.drawable.ic_photos, R.string.action_library, onClick = onLibrary)
+                if (!listLocal) {
+                    HorizontalDivider()
+                    NavRow(R.drawable.ic_leave, R.string.action_leave, danger = true) { confirmLeave = true }
+                }
+            }
+        }
+        TitledCard(R.string.settings_group_about) {
+            NavRow(R.drawable.ic_info, R.string.about_title) { showAbout = true }
         }
     }
     if (confirmLeave) {
@@ -170,6 +180,7 @@ fun SettingsScreen(
 internal fun SettingsColumn(
     snackbar: SnackbarHostState,
     topBar: @Composable () -> Unit = {},
+    maxWidth: Dp = 480.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Scaffold(
@@ -188,7 +199,7 @@ internal fun SettingsColumn(
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 480.dp)
+                    .widthIn(max = maxWidth)
                     .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -261,36 +272,3 @@ private fun SwitchRow(title: Int, hint: Int, checked: Boolean, onChange: (Boolea
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
-
-/** Coral capitals over a card, as in Codex Culinarium. */
-@Composable
-private fun SettingsCard(title: Int, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            stringResource(title).uppercase(),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.sp,
-            color = LocalPalette.current.accentText,
-            modifier = Modifier.padding(start = 4.dp),
-        )
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                content = content,
-            )
-        }
-    }
-}
-
-@Composable
-private fun WideTextButton(text: Int, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(text)) }
-}
-

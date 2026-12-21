@@ -744,6 +744,10 @@ final class AppModel: ObservableObject {
     private var shareBase: URL? { publicShare ?? publicAPI ?? (try? normalizedServerURL()) }
     private var apiBase: URL? { publicAPI ?? (try? normalizedServerURL()) }
 
+    func shareLink(for membership: Membership) -> String? {
+        shareBase.map { Links.shareLink(base: $0, code: membership.code) }
+    }
+
     func shareText(for membership: Membership) -> String {
         guard let shareBase, let apiBase else { return membership.name }
         return loc(

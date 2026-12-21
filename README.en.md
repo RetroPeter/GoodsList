@@ -22,12 +22,13 @@ also work without any server.
 <p align="center">
   <img src="docs/img/web-en-light.png" alt="Shopping list in the light theme" width="260">
   <img src="docs/img/web-en-dark.png" alt="Shopping list in the dark theme" width="260">
+  <img src="docs/img/share-en-light.png" alt="Sharing with QR code, link and list code" width="260">
 </p>
 
 ## Features
 
 - **Private:** your server, your data. No accounts, no tracking, no ads
-- **Sharing:** invite by link, QR code or list code. Several lists fit into one link
+- **Sharing:** invite by link, QR code or list code, on the web and in both apps. Several lists fit into one link
 - **Live sync:** every change appears on all devices right away
 - **Fast input:** several items at once (`tomatoes, cheese, milk`), word suggestions,
   automatic emojis

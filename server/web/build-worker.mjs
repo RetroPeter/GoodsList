@@ -1,7 +1,7 @@
 import { readFile, writeFile, readdir, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { Resvg } from "@resvg/resvg-js";
-import { transformWithEsbuild } from "vite";
+import { transform } from "esbuild";
 const out = new URL("../app/web/", import.meta.url);
 await mkdir(new URL("icons/", out), { recursive: true });
 const logo = await readFile(new URL("logo.svg", out));
@@ -50,7 +50,7 @@ const policyText = await readFile(
 );
 hash.update(policyText);
 const policy = (
-  await transformWithEsbuild(policyText, "cache-policy.ts", {
+  await transform(policyText, {
     loader: "ts",
     format: "iife",
     globalName: "CachePolicy",

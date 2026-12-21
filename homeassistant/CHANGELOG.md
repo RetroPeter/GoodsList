@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.3
+
+- New share window on the web, Android and iOS: lists as chips, the QR code beside the link, and for a single list also the code to type in. iOS now has the QR code too.
+- "About GoodsList" with three cards (support, free software, privacy): side by side on wide screens and tablets.
+- Android settings: list code on its own line, rows with icons, "Save" below the personal and server settings.
+- Updated to Python 3.14, Node.js 24 and current libraries.
+
 ## 1.5.2
 
 - Apps in the style of Codex Culinarium: the list name stands on the parchment page without a navy bar, the cloud and the gear are plain icons, the settings are cards with coral headings.

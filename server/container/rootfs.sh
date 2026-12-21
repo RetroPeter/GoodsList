@@ -3,10 +3,10 @@
 # scratch image: the Python interpreter, its standard library, the installed
 # packages, the app, and exactly the shared libraries all of them link
 # against. No shell, no package manager, no other binaries end up in it.
-# Runs in the build stage (python:3.12-slim) after "pip install".
+# Runs in the build stage (python:3.14-slim) after "pip install".
 set -eu
 
-PY=python3.12
+PY=python3.14
 R=/rootfs
 mkdir -p "$R/usr/local/bin" "$R/usr/local/lib" "$R/etc" "$R/data" "$R/tmp"
 

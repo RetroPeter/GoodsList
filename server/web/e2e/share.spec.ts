@@ -44,31 +44,29 @@ test("share dialog builds plain and bundle links, receiver picks lists", async (
   await expect(dlg.getByRole("checkbox").first()).toHaveAccessibleName(
     "Garden",
   );
-  await expect(
-    dlg.getByRole("button", { name: "Link", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(dlg.getByLabel("Code der Liste", { exact: true })).toBeHidden();
   await dlg.getByLabel("Food").uncheck();
   await dlg.getByLabel("Clothes").uncheck();
-  await expect(dlg.getByLabel("Link")).toHaveValue(
+  await expect(dlg.getByLabel("Link", { exact: true })).toHaveValue(
     /#(?:[0-9a-z]{4}-){6}[0-9a-z]{2}$/,
   );
+  // One list: the card also shows its code to type in.
+  await expect(dlg.getByLabel("Code der Liste", { exact: true })).toHaveValue(
+    /^(?:[0-9a-z]{4}-){6}[0-9a-z]{2}$/,
+  );
+  await expect(dlg.getByRole("img", { name: "QR-Code" })).toBeVisible();
   await dlg.getByLabel("Garden").uncheck();
   await expect(dlg.getByText("Mindestens eine Liste auswählen")).toBeVisible();
-  await expect(
-    dlg.getByRole("button", { name: "Kopieren", exact: true }),
-  ).toBeDisabled();
-  await expect(dlg.getByLabel("Link")).toHaveCount(0);
+  await expect(dlg.getByLabel("Link", { exact: true })).toBeHidden();
   await dlg.getByLabel("Garden").check();
   await dlg.getByLabel("Clothes").check();
-  await expect(dlg.getByLabel("Link")).toHaveValue(/#b[0-9a-z]{26}$/);
-  const link = await dlg.getByLabel("Link").inputValue();
-  await dlg.getByRole("button", { name: "QR-Code", exact: true }).click();
-  await expect(
-    dlg.getByRole("button", { name: "QR-Code", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(dlg.getByLabel("QR-Code")).toBeVisible();
-  await dlg.getByRole("button", { name: "Link", exact: true }).click();
-  await expect(dlg.getByLabel("Link")).toHaveValue(link);
+  await expect(dlg.getByLabel("Link", { exact: true })).toHaveValue(
+    /#b[0-9a-z]{26}$/,
+  );
+  const link = await dlg.getByLabel("Link", { exact: true }).inputValue();
+  // Several lists share one bundle link, which has no code to type in.
+  await expect(dlg.getByLabel("Code der Liste", { exact: true })).toBeHidden();
+  await expect(dlg.getByRole("img", { name: "QR-Code" })).toBeVisible();
   await expect(
     dlg.getByRole("link", { name: "In App öffnen" }),
   ).toHaveAttribute("href", /^goodslist:\/\/join\?api=.*#b[0-9a-z]{26}$/);
@@ -144,7 +142,7 @@ test("a failed bundle names the missing list and keeps the selection", async ({
   ).toBeVisible();
   await expect(dlg.getByLabel("Food")).toBeChecked();
   await expect(dlg.getByLabel("Clothes")).toBeChecked();
-  await expect(dlg.getByLabel("Link")).toHaveCount(0);
+  await expect(dlg.getByLabel("Link", { exact: true })).toBeHidden();
 });
 
 test("copy and share wait for the bundle link", async ({ page }) => {
@@ -160,10 +158,12 @@ test("copy and share wait for the bundle link", async ({ page }) => {
   });
   await page.getByRole("button", { name: "Teilen", exact: true }).click();
   const dlg = page.getByRole("dialog", { name: "Teilen" });
-  const copy = dlg.getByRole("button", { name: "Kopieren", exact: true });
-  await expect(dlg.locator("progress")).toBeVisible();
+  const copy = dlg.getByRole("button", { name: "Link kopieren", exact: true });
+  await expect(dlg.locator(".share-card[aria-busy=true]")).toBeVisible();
   await expect(copy).toBeDisabled();
   release();
-  await expect(dlg.getByLabel("Link")).toHaveValue(/#b[0-9a-z]{26}$/);
+  await expect(dlg.getByLabel("Link", { exact: true })).toHaveValue(
+    /#b[0-9a-z]{26}$/,
+  );
   await expect(copy).toBeEnabled();
 });

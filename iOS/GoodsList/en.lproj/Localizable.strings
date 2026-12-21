@@ -59,8 +59,6 @@
 "Dein Profil" = "Your profile";
 "Dein Name (optional)" = "Your name (optional)";
 "Listen-Code" = "List code";
-"Diese Liste teilen" = "Share this list";
-"Mehrere Listen mit einem Link teilen" = "Share several lists with one link";
 "Meine Listen" = "My lists";
 "Nach links wischen, um eine Liste auf diesem iPhone zu verlassen." = "Swipe left to leave a list on this iPhone.";
 "Server" = "Server";
@@ -69,11 +67,6 @@
 "Version" = "Version";
 "Quellcode auf GitHub" = "Source code on GitHub";
 "Kostenlos · Open Source (AGPL v3) · Keine Werbung" = "Free · Open source (AGPL v3) · No ads";
-"Listen auswählen (2 bis 20)" = "Choose lists (2 to 20)";
-"Wer den Link öffnet, tritt allen ausgewählten Listen bei. Der Link ist nur begrenzte Zeit gültig (auf dem Server einstellbar, standardmäßig 7 Tage)." = "Anyone who opens the link joins all selected lists. The link is only valid for a limited time (configurable on the server, 7 days by default).";
-"Link teilen" = "Share link";
-"Link erstellen" = "Create link";
-"Listen teilen" = "Share lists";
 "Foto nicht verfügbar" = "Photo not available";
 "Foto" = "Photo";
 "Aus Fotos wählen" = "Choose from Photos";
@@ -179,3 +172,16 @@
 "Auf dem Gerät speichert sie deinen Namen, deine Listen und deine Einstellungen." = "On the device it keeps your name, your lists and your settings.";
 "Datenschutzhinweis des Servers" = "Server privacy notice";
 "www.RetroPeter.de" = "www.RetroPeter.de";
+"Listen zum Teilen" = "Lists to share";
+"Mindestens eine Liste auswählen" = "Select at least one list";
+"Höchstens 20 Listen pro Link" = "At most 20 lists per link";
+"Teilen …" = "Share …";
+"Kopieren" = "Copy";
+"Kopiert" = "Copied";
+"Code der Liste" = "List code";
+"Link" = "Link";
+"QR-Code des Einladungslinks" = "QR code of the invitation link";
+"Alle mit diesem Link oder Code können die Liste lesen und ändern." = "Everyone with this link or code can read and change the list.";
+"Alle mit diesem Link können die Listen lesen und ändern. Ein Link für mehrere Listen gilt nur begrenzt (standardmäßig 7 Tage)." = "Everyone with this link can read and change the lists. A link for several lists expires after a while (7 days by default).";
+"Unterstützen" = "Support";
+"Freie Software" = "Free software";

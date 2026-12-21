@@ -59,8 +59,6 @@
 "Dein Profil" = "Dein Profil";
 "Dein Name (optional)" = "Dein Name (optional)";
 "Listen-Code" = "Listen-Code";
-"Diese Liste teilen" = "Diese Liste teilen";
-"Mehrere Listen mit einem Link teilen" = "Mehrere Listen mit einem Link teilen";
 "Meine Listen" = "Meine Listen";
 "Nach links wischen, um eine Liste auf diesem iPhone zu verlassen." = "Nach links wischen, um eine Liste auf diesem iPhone zu verlassen.";
 "Server" = "Server";
@@ -69,11 +67,6 @@
 "Version" = "Version";
 "Quellcode auf GitHub" = "Quellcode auf GitHub";
 "Kostenlos · Open Source (AGPL v3) · Keine Werbung" = "Kostenlos · Open Source (AGPL v3) · Keine Werbung";
-"Listen auswählen (2 bis 20)" = "Listen auswählen (2 bis 20)";
-"Wer den Link öffnet, tritt allen ausgewählten Listen bei. Der Link ist nur begrenzte Zeit gültig (auf dem Server einstellbar, standardmäßig 7 Tage)." = "Wer den Link öffnet, tritt allen ausgewählten Listen bei. Der Link ist nur begrenzte Zeit gültig (auf dem Server einstellbar, standardmäßig 7 Tage).";
-"Link teilen" = "Link teilen";
-"Link erstellen" = "Link erstellen";
-"Listen teilen" = "Listen teilen";
 "Foto nicht verfügbar" = "Foto nicht verfügbar";
 "Foto" = "Foto";
 "Aus Fotos wählen" = "Aus Fotos wählen";
@@ -179,3 +172,16 @@
 "Auf dem Gerät speichert sie deinen Namen, deine Listen und deine Einstellungen." = "Auf dem Gerät speichert sie deinen Namen, deine Listen und deine Einstellungen.";
 "Datenschutzhinweis des Servers" = "Datenschutzhinweis des Servers";
 "www.RetroPeter.de" = "www.RetroPeter.de";
+"Listen zum Teilen" = "Listen zum Teilen";
+"Mindestens eine Liste auswählen" = "Mindestens eine Liste auswählen";
+"Höchstens 20 Listen pro Link" = "Höchstens 20 Listen pro Link";
+"Teilen …" = "Teilen …";
+"Kopieren" = "Kopieren";
+"Kopiert" = "Kopiert";
+"Code der Liste" = "Code der Liste";
+"Link" = "Link";
+"QR-Code des Einladungslinks" = "QR-Code des Einladungslinks";
+"Alle mit diesem Link oder Code können die Liste lesen und ändern." = "Alle mit diesem Link oder Code können die Liste lesen und ändern.";
+"Alle mit diesem Link können die Listen lesen und ändern. Ein Link für mehrere Listen gilt nur begrenzt (standardmäßig 7 Tage)." = "Alle mit diesem Link können die Listen lesen und ändern. Ein Link für mehrere Listen gilt nur begrenzt (standardmäßig 7 Tage).";
+"Unterstützen" = "Unterstützen";
+"Freie Software" = "Freie Software";

@@ -664,7 +664,7 @@ small {
   margin: 18px 0 6px;
 }
 
-/* Segmented control (appearance, language, share mode) */
+/* Segmented control (appearance, language) */
 .segmented {
   display: inline-flex;
   border: 1px solid var(--border);
@@ -840,8 +840,7 @@ textarea:focus-visible {
   align-items: center;
   margin-top: 14px;
 }
-.check-label input,
-.share-lists .check input {
+.check-label input {
   width: 20px;
   height: 20px;
   accent-color: var(--button);
@@ -882,28 +881,150 @@ textarea:focus-visible {
   resize: vertical;
   overflow-wrap: anywhere;
 }
+/* Share dialog: lists as chips, then one card with the QR code beside
+   the link and, for a single list, its code. */
+.modal.share {
+  width: min(820px, calc(100% - 24px));
+}
 .share-lists {
   border: 0;
   padding: 0;
-  margin: 0 0 12px;
-  display: grid;
-  gap: 4px;
+  margin: 0 0 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .share-lists legend {
   padding: 0;
-  margin-bottom: 4px;
+  margin-bottom: 8px;
+  font-size: 0.75rem;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
 }
-.share-lists .check {
-  display: flex;
-  gap: 10px;
+.share-chip {
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
 }
-.share-output {
-  min-height: 48px;
+/* The real checkbox covers the chip invisibly: it keeps keyboard, screen
+   reader and form behavior while the chip shows the state. */
+.share-chip input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.share-chip:has(input:checked) {
+  background: var(--button);
+  border-color: var(--button);
+  color: var(--on-button);
+}
+.share-chip:has(input:checked)::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: var(--tick) center / contain no-repeat;
+}
+.share-chip:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.share-chip:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+.share-card {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--subtle);
+}
+.share-card[hidden] {
+  display: none;
+}
+.share-card[aria-busy="true"] .qr {
+  visibility: hidden;
+}
+.share-qr {
+  flex: none;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #fff;
+  line-height: 0;
+}
+.share-fields {
+  flex: 1;
+  min-width: 0;
   display: grid;
-  justify-items: center;
+  gap: 14px;
+}
+.share-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.share-input {
+  display: flex;
+  gap: 8px;
+}
+.share-value {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.share-field:last-child .share-value {
+  font-family: ui-monospace, monospace;
+}
+.modal.share .dialog-actions {
+  align-items: center;
+}
+.modal.share .dialog-actions .about-link {
+  margin-right: auto;
+}
+@media (max-width: 640px) {
+  .share-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px;
+  }
+  .share-qr {
+    align-self: center;
+  }
+  /* Full width for the value, so a list code stays readable in one line. */
+  .share-input {
+    flex-wrap: wrap;
+  }
+  .share-value {
+    flex-basis: 100%;
+  }
+  .share-input .button {
+    flex: 1;
+  }
+  .share-field:last-child .share-value {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
 }
 .code {
   font-family: ui-monospace, monospace;
@@ -1232,23 +1353,53 @@ textarea:focus-visible {
 }
 
 /* Info dialog, centered sections with lines between, as in Codex Culinarium */
+.modal.about {
+  width: min(920px, calc(100% - 24px));
+}
 .about-section {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   text-align: center;
-  padding: 18px 0;
+  padding-bottom: 8px;
 }
-.about-section + .about-section {
-  border-top: 1px solid var(--border);
+.about-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 20px;
 }
-.about-section p {
+.about-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--bg);
+  text-align: center;
+}
+.about-card p {
   margin: 0;
 }
-.about-section h3 {
+.about-card h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+/* Buttons and links sit at the bottom so the three cards line up. */
+.about-card > :last-child {
+  margin-top: auto;
+}
+@media (max-width: 760px) {
+  .about-cards {
+    grid-template-columns: 1fr;
+  }
 }
 .about-logo {
   width: 72px;
@@ -1274,9 +1425,9 @@ textarea:focus-visible {
 }
 .about-links {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 14px;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
 }
 /* "Buy me a coffee" in its own brand yellow, the same in all apps. */
 .about-coffee,

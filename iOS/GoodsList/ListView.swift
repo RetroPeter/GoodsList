@@ -2,6 +2,7 @@ import SwiftUI
 
 enum ActiveSheet: Identifiable {
     case settings
+    case share
     case add
     case photo
     case library
@@ -13,6 +14,7 @@ enum ActiveSheet: Identifiable {
     var id: String {
         switch self {
         case .settings: return "settings"
+        case .share: return "share"
         case .add: return "add"
         case .photo: return "photo"
         case .library: return "library"
@@ -104,8 +106,8 @@ struct GoodsListView: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             // A list on this iPhone has no code to share.
-            if let active = model.activeMembership, !active.isLocal {
-                ShareLink(item: model.shareText(for: active)) {
+            if model.activeMembership?.isLocal == false {
+                Button { sheet = .share } label: {
                     headerLabel("Teilen", systemImage: "square.and.arrow.up")
                 }
             }
@@ -451,6 +453,8 @@ struct GoodsListView: View {
         switch active {
         case .settings:
             SettingsView()
+        case .share:
+            ShareView()
         case .add:
             AddItemSheet(openPhoto: { sheet = .photo }, openLibrary: { sheet = .library })
         case .photo:

@@ -64,7 +64,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("swipeGestures") private var swipeGestures = true
     @State private var author = ""
-    @State private var showBundle = false
+    @State private var showShare = false
     @State private var leaving: Membership?
     @State private var server = ""
 
@@ -83,8 +83,8 @@ struct SettingsView: View {
                     Button("Fertig") { dismiss() }
                 }
             }
-            .sheet(isPresented: $showBundle) {
-                BundleShareView()
+            .sheet(isPresented: $showShare) {
+                ShareView()
             }
             .confirmationDialog(
                 "Liste auf diesem iPhone verlassen?",
@@ -173,17 +173,12 @@ struct SettingsView: View {
             } else if let active = model.activeMembership {
                 LabeledContent("Listen-Code", value: Links.formatCode(active.code))
                     .textSelection(.enabled)
-                ShareLink(item: model.shareText(for: active)) {
-                    Label("Diese Liste teilen", systemImage: "square.and.arrow.up")
+                Button { showShare = true } label: {
+                    Label("Teilen", systemImage: "square.and.arrow.up")
                 }
                 // Same as the Android app: a button, with a confirmation.
                 Button(role: .destructive) { leaving = active } label: {
                     Label("Liste verlassen", systemImage: "rectangle.portrait.and.arrow.right")
-                }
-            }
-            if model.memberships.filter({ !$0.isLocal }).count >= 2 {
-                Button { showBundle = true } label: {
-                    Label("Mehrere Listen mit einem Link teilen", systemImage: "square.stack")
                 }
             }
         } header: {
@@ -242,66 +237,6 @@ struct SettingsView: View {
             }
         } header: {
             FormHeader("Über")
-        }
-    }
-}
-
-struct BundleShareView: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var selected: Set<String> = []
-    @State private var links: BundleLinks?
-
-    var body: some View {
-        NavigationStack {
-            AppForm {
-                Section {
-                    ForEach(model.memberships.filter { !$0.isLocal }) { entry in
-                        Button {
-                            if selected.contains(entry.code) {
-                                selected.remove(entry.code)
-                            } else {
-                                selected.insert(entry.code)
-                            }
-                        } label: {
-                            HStack {
-                                Text(entry.name)
-                                Spacer()
-                                if selected.contains(entry.code) {
-                                    Image(systemName: "checkmark").foregroundStyle(.tint)
-                                }
-                            }
-                        }
-                        .foregroundStyle(.primary)
-                    }
-                } header: {
-                    Text("Listen auswählen (2 bis 20)")
-                } footer: {
-                    Text("Wer den Link öffnet, tritt allen ausgewählten Listen bei. Der Link ist nur begrenzte Zeit gültig (auf dem Server einstellbar, standardmäßig 7 Tage).")
-                }
-                Section {
-                    if let links {
-                        ShareLink(item: model.bundleShareText(links)) {
-                            Label("Link teilen", systemImage: "square.and.arrow.up")
-                        }
-                    } else {
-                        Button("Link erstellen") {
-                            let codes = model.memberships.filter { !$0.isLocal }.map(\.code).filter { selected.contains($0) }
-                            Task { links = await model.createBundle(codes: codes) }
-                        }
-                        .disabled(selected.count < 2 || selected.count > 20 || model.isBusy)
-                    }
-                }
-            }
-            .navigationTitle("Listen teilen")
-            .navigationBarTitleDisplayMode(.inline)
-            .onChange(of: selected) { _, _ in links = nil }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fertig") { dismiss() }
-                }
-            }
-            .errorAlert()
         }
     }
 }

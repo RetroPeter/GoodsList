@@ -53,7 +53,9 @@ test("two sessions sync through the shared link and isolate lists", async ({
 }) => {
   await setup(page);
   await page.getByRole("button", { name: "Teilen", exact: true }).click();
-  const link = await page.getByRole("dialog").locator("textarea").inputValue();
+  const field = page.getByRole("dialog").getByLabel("Link", { exact: true });
+  await expect(field).toHaveValue(/^http/);
+  const link = await field.inputValue();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Schließen", exact: true })

@@ -1,6 +1,7 @@
 import type { Controller } from "../controller";
 import { el, dialog, text, materialIcon } from "./dom";
 import { privacy } from "./privacy";
+import type { Key } from "../i18n";
 
 const REPO = "https://github.com/RetroPeter/GoodsList";
 
@@ -12,10 +13,11 @@ function link(label: string, href: string, cls = "about-link") {
   return a;
 }
 
-/** Version, author, support, licence, source and privacy, centered and in
- * the same sections as in Codex Culinarium. */
+/** Version and author on top, then support, licence and privacy as three
+ * cards: side by side in wide windows, stacked in narrow ones. */
 export function about(c: Controller) {
   const d = dialog(c, text(c, "about"));
+  d.node.classList.add("about");
   const logo = el("img", "about-logo");
   logo.src = new URL("logo.svg", c.base).href;
   logo.alt = "";
@@ -43,9 +45,8 @@ export function about(c: Controller) {
     "button about-coffee",
   );
   coffee.append(materialIcon("coffee", 20), el("span", "", "Buy me a coffee"));
-  const notice = el("div", "about-section");
+  const notice = card(c, "privacy");
   notice.append(
-    el("h3", "", text(c, "privacy")),
     el("p", "", text(c, "aboutPrivacy1")),
     el("p", "", text(c, "aboutPrivacy2")),
   );
@@ -58,21 +59,22 @@ export function about(c: Controller) {
     });
     notice.append(b);
   }
-  d.body.append(
-    head,
-    el("div", "about-section", el("p", "", text(c, "aboutCoffee")), coffee),
+  const support = card(c, "aboutSupport");
+  support.append(el("p", "", text(c, "aboutCoffee")), coffee);
+  const licence = card(c, "aboutFree");
+  licence.append(
+    el("p", "", text(c, "aboutLicence")),
     el(
       "div",
-      "about-section",
-      el("p", "", text(c, "aboutLicence")),
-      el(
-        "div",
-        "about-links",
-        link(text(c, "aboutSource"), REPO),
-        link(text(c, "aboutReport"), REPO + "/issues"),
-        link(text(c, "licenses"), REPO + "/blob/main/THIRD_PARTY_NOTICES.md"),
-      ),
+      "about-links",
+      link(text(c, "aboutSource"), REPO),
+      link(text(c, "aboutReport"), REPO + "/issues"),
+      link(text(c, "licenses"), REPO + "/blob/main/THIRD_PARTY_NOTICES.md"),
     ),
-    notice,
   );
+  d.body.append(head, el("div", "about-cards", support, licence, notice));
+}
+
+function card(c: Controller, title: Key) {
+  return el("section", "about-card", el("h3", "", text(c, title)));
 }

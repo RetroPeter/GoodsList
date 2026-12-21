@@ -2,6 +2,7 @@
 
 package com.retropeter.goodslist.ui
 
+import android.content.ActivityNotFoundException
 import android.content.res.Resources
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -328,7 +329,10 @@ internal fun AddDialog(
                         OutlinedButton(
                             onClick = {
                                 // No camera app: nothing to do, the gallery still works.
-                                runCatching { camera.launch(captureUri) }
+                                try {
+                                    camera.launch(captureUri)
+                                } catch (e: ActivityNotFoundException) {
+                                }
                             },
                             enabled = !processing,
                             modifier = Modifier.weight(1f),

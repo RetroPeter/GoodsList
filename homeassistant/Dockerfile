@@ -1,13 +1,13 @@
 # Home Assistant add-on image. Built by CI with the repository root as context
 # (see .github/workflows/homeassistant.yml); the server itself is unchanged.
-FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS web
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS web
 WORKDIR /web
 COPY server/web/package*.json ./
 RUN npm ci
 COPY server/web/ ./
 RUN npm run build
 
-FROM python:3.12-slim
+FROM python:3.14-slim
 COPY server/requirements.txt /tmp/
 RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
 WORKDIR /srv

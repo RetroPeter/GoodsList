@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
@@ -144,17 +144,15 @@ private fun CenteredField(
     OutlinedTextField(
         state = field,
         label = { Text(stringResource(label)) },
-        labelPosition = TextFieldLabelPosition.Attached(
-            alwaysMinimize = true,
-            minimizedAlignment = Alignment.CenterHorizontally,
-        ),
+        // Always minimized, centered on the outline.
+        labelPosition = TextFieldLabelPosition.Cutout(true, Alignment.CenterHorizontally),
         supportingText = {
             Text(stringResource(hint), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         },
         isError = isError,
         textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
         lineLimits = TextFieldLineLimits.SingleLine,
-        inputTransformation = maxLength?.let { InputTransformation.maxLength(it) },
+        inputTransformation = maxLength?.let { InputTransformation.maxLengthTrim(it) },
         keyboardOptions = keyboard,
         onKeyboardAction = { onDone() },
         shape = MaterialTheme.shapes.medium,

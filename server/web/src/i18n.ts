@@ -20,6 +20,8 @@ const en = {
     "If you want to support the project, I’m happy about a coffee. GoodsList stays free of charge and free software.",
   aboutLicence:
     "Free software under the GNU Affero General Public License, version 3.",
+  aboutSupport: "Support",
+  aboutFree: "Free software",
   aboutSource: "Source code",
   aboutReport: "Report a problem",
   licenses: "Licenses",
@@ -41,6 +43,8 @@ const en = {
   linkCode: "Link or code",
   confirmJoin: "Join this list?",
   joinBody: "Everyone with this link or code can read and change the list.",
+  joinBodyBundle:
+    "Everyone with this link can read and change the lists. A link for several lists expires after a while (7 days by default).",
   cancel: "Cancel",
   save: "Save",
   close: "Close",
@@ -69,6 +73,8 @@ const en = {
   qr: "QR code",
   code: "List code",
   copy: "Copy",
+  copyLink: "Copy link",
+  copyCode: "Copy code",
   copied: "Copied",
   openApp: "Open in app",
   rename: "Rename list",
@@ -192,6 +198,8 @@ const de: Record<keyof typeof en, string> = {
     "Wenn du das Projekt unterstützen willst, freue ich mich über einen Kaffee. GoodsList bleibt kostenlos und freie Software.",
   aboutLicence:
     "Freie Software unter der GNU Affero General Public License, Version 3.",
+  aboutSupport: "Unterstützen",
+  aboutFree: "Freie Software",
   aboutSource: "Quellcode",
   aboutReport: "Problem melden",
   licenses: "Lizenzen",
@@ -214,6 +222,8 @@ const de: Record<keyof typeof en, string> = {
   linkCode: "Link oder Code",
   confirmJoin: "Dieser Liste beitreten?",
   joinBody: "Alle mit diesem Link oder Code können die Liste lesen und ändern.",
+  joinBodyBundle:
+    "Alle mit diesem Link können die Listen lesen und ändern. Ein Link für mehrere Listen gilt nur begrenzt (standardmäßig 7 Tage).",
   cancel: "Abbrechen",
   save: "Speichern",
   close: "Schließen",
@@ -242,6 +252,8 @@ const de: Record<keyof typeof en, string> = {
   qr: "QR-Code",
   code: "Code der Liste",
   copy: "Kopieren",
+  copyLink: "Link kopieren",
+  copyCode: "Code kopieren",
   copied: "Kopiert",
   openApp: "In App öffnen",
   rename: "Liste umbenennen",

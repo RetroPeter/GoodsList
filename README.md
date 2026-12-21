@@ -23,12 +23,13 @@ Geräten. Die Apps funktionieren auch ganz ohne Server.
 <p align="center">
   <img src="docs/img/web-de-light.png" alt="Einkaufsliste im hellen Design" width="260">
   <img src="docs/img/web-de-dark.png" alt="Einkaufsliste im dunklen Design" width="260">
+  <img src="docs/img/share-de-light.png" alt="Teilen mit QR-Code, Link und Listencode" width="260">
 </p>
 
 ## Funktionen
 
 - **Privat:** dein Server, deine Daten. Keine Konten, kein Tracking, keine Werbung
-- **Teilen:** Einladung per Link, QR-Code oder Listencode. Mehrere Listen passen in einen Link
+- **Teilen:** Einladung per Link, QR-Code oder Listencode, im Web und in beiden Apps. Mehrere Listen passen in einen Link
 - **Live-Abgleich:** jede Änderung erscheint sofort auf allen Geräten
 - **Schnelle Eingabe:** mehrere Artikel auf einmal (`Tomaten, Käse, Milch`), Wortvorschläge,
   automatische Emojis
