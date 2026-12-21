@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.4
+
+- iOS: Fixed a crash when opening the share window on the iPad. Errors while creating a link for several lists now appear in the share window itself.
+- iOS: Notices only appear in the topmost window, so two notices can no longer collide.
+
 ## 1.5.3
 
 - New share window on the web, Android and iOS: lists as chips, the QR code beside the link, and for a single list also the code to type in. iOS now has the QR code too.

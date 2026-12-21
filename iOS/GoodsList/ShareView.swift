@@ -12,8 +12,8 @@ struct ShareView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var selected: [String] = []
     @State private var bundles: [String: BundleLinks] = [:]
-    /// The selection whose bundle link could not be created; offers a retry.
-    @State private var failed: [String]?
+    /// The selection whose bundle link could not be created, and why; offers a retry.
+    @State private var failed: (codes: [String], message: String)?
     @State private var attempt = 0
 
     private static let maxLists = 20
@@ -55,7 +55,10 @@ struct ShareView: View {
                                     .background(Palette.button, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
                         }
-                    } else if failed == codes {
+                    } else if let failure = failed, failure.codes == codes {
+                        Text(verbatim: failure.message)
+                            .font(.sans(.footnote))
+                            .foregroundStyle(.red)
                         Button("Erneut versuchen") {
                             failed = nil
                             attempt += 1
@@ -86,13 +89,12 @@ struct ShareView: View {
             .task(id: [codes.joined(separator: ","), String(attempt)]) {
                 let key = codes
                 guard key.count > 1, bundles[key.joined(separator: ",")] == nil else { return }
-                if let links = await model.createBundle(codes: key) {
-                    bundles[key.joined(separator: ",")] = links
-                } else if !Task.isCancelled {
-                    failed = key
+                do {
+                    bundles[key.joined(separator: ",")] = try await model.createBundle(codes: key)
+                } catch {
+                    if !Task.isCancelled { failed = (key, friendlyMessage(error)) }
                 }
             }
-            .errorAlert()
         }
         .presentationDetents([.large])
     }

@@ -18,6 +18,9 @@ final class AppModel: ObservableObject {
     @Published var isLoaded = false
     @Published var isBusy = false
     @Published var errorMessage: String?
+    /// Screens that can show `errorMessage`, bottom to top; see `ErrorAlert`.
+    /// Not published: only read when `errorMessage` changes.
+    var alertOwners: [UUID] = []
     @Published var authorName: String = UserDefaults.standard.string(forKey: "authorName") ?? ""
     /// The server's word list; before one was reached, the list shipped with the app.
     @Published var words: [Word] = Suggestions.bundled?.words ?? [] {
@@ -762,18 +765,16 @@ final class AppModel: ObservableObject {
         loc("Komm in meine Einkaufslisten:\n%@\n\nIn der GoodsList-App öffnen:\n%@", links.web, links.app)
     }
 
-    func createBundle(codes: [String]) async -> BundleLinks? {
-        var result: BundleLinks?
-        await perform {
-            if self.shareBase == nil || self.apiBase == nil { await self.loadMetadata() }
-            let token = try await APIClient(baseURL: try self.normalizedServerURL()).createBundle(codes: codes)
-            guard let shareBase = self.shareBase, let apiBase = self.apiBase else { throw AppError.invalidURL }
-            result = BundleLinks(
-                web: Links.bundleShareLink(base: shareBase, token: token),
-                app: Links.appBundleLink(api: apiBase, token: token)
-            )
-        }
-        return result
+    /// Throws instead of setting `errorMessage`: the share sheet shows the
+    /// error itself, so no second alert races the sheet's presentation.
+    func createBundle(codes: [String]) async throws -> BundleLinks {
+        if shareBase == nil || apiBase == nil { await loadMetadata() }
+        let token = try await APIClient(baseURL: try normalizedServerURL()).createBundle(codes: codes)
+        guard let shareBase, let apiBase else { throw AppError.invalidURL }
+        return BundleLinks(
+            web: Links.bundleShareLink(base: shareBase, token: token),
+            app: Links.appBundleLink(api: apiBase, token: token)
+        )
     }
 
     // MARK: - Helpers

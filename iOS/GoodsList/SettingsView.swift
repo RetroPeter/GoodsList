@@ -1,17 +1,23 @@
 import SwiftUI
 
+/// Shows `errorMessage`, but only in the topmost screen that has this
+/// modifier: two alerts at once (a sheet and the screen below it) crash UIKit.
 struct ErrorAlert: ViewModifier {
     @EnvironmentObject private var model: AppModel
+    @State private var owner = UUID()
 
     func body(content: Content) -> some View {
         content.alert("Hinweis", isPresented: Binding(
-            get: { model.errorMessage != nil },
+            get: { model.errorMessage != nil && model.alertOwners.last == owner },
             set: { if !$0 { model.errorMessage = nil } }
         )) {
             Button("OK", role: .cancel) { model.errorMessage = nil }
         } message: {
             Text(model.errorMessage ?? "")
         }
+        // Sheets appear after the screen that presents them, so the last one is on top.
+        .onAppear { model.alertOwners.append(owner) }
+        .onDisappear { model.alertOwners.removeAll { $0 == owner } }
     }
 }
 
