@@ -1,0 +1,134 @@
+name: iOS-Store
+
+# Signed IPA for the App Store; runs only by hand ("Run workflow").
+# Optionally uploads straight to TestFlight; the IPA is always kept as a download too.
+# Build number = run number of this workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: "Upload straight to TestFlight"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  BUNDLE_ID: com.retropeter.goodslist
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: iOS
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check secrets
+        env:
+          APPLE_DIST_CERT_P12_BASE64: ${{ secrets.APPLE_DIST_CERT_P12_BASE64 }}
+          APPLE_DIST_CERT_PASSWORD: ${{ secrets.APPLE_DIST_CERT_PASSWORD }}
+          APPSTORE_API_KEY_P8: ${{ secrets.APPSTORE_API_KEY_P8 }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=0
+          for name in APPLE_DIST_CERT_P12_BASE64 APPLE_DIST_CERT_PASSWORD APPSTORE_API_KEY_P8 APPSTORE_KEY_ID APPSTORE_ISSUER_ID APPLE_TEAM_ID; do
+            if [ -z "${!name}" ]; then echo "::error::Secret $name is missing or empty"; missing=1; fi
+          done
+          exit $missing
+      - name: Logic tests
+        run: swift test
+      - name: Prepare the certificate
+        env:
+          P12_BASE64: ${{ secrets.APPLE_DIST_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.APPLE_DIST_CERT_PASSWORD }}
+        run: |
+          # The keychain only reads .p12 files with 3DES/SHA1; repack newer OpenSSL exports.
+          OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
+          echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/in.p12"
+          read_p12() { "$OPENSSL" pkcs12 $1 -in "$RUNNER_TEMP/in.p12" -passin "$2" -nodes -out "$RUNNER_TEMP/dist.pem" 2> "$RUNNER_TEMP/err.txt"; }
+          if read_p12 "" env:P12_PASSWORD || read_p12 -legacy env:P12_PASSWORD; then
+            :
+          elif export TRIMMED="$(printf '%s' "$P12_PASSWORD" | tr -d '\r\n')" && [ "$TRIMMED" != "$P12_PASSWORD" ] \
+            && { read_p12 "" env:TRIMMED || read_p12 -legacy env:TRIMMED; }; then
+            echo "::warning::APPLE_DIST_CERT_PASSWORD contains a line break; it fits without it"
+          elif read_p12 "" pass: || read_p12 -legacy pass:; then
+            echo "::warning::The .p12 has no password; it is repacked with APPLE_DIST_CERT_PASSWORD"
+          else
+            cat "$RUNNER_TEMP/err.txt"
+            echo "::error::APPLE_DIST_CERT_PASSWORD does not fit the .p12 in APPLE_DIST_CERT_P12_BASE64"; exit 1
+          fi
+          "$OPENSSL" pkcs12 -export -in "$RUNNER_TEMP/dist.pem" -out "$RUNNER_TEMP/dist.p12" -passout env:P12_PASSWORD \
+            -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1
+          rm -f "$RUNNER_TEMP/in.p12" "$RUNNER_TEMP/dist.pem" "$RUNNER_TEMP/err.txt"
+      - uses: apple-actions/import-codesign-certs@288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c # v7.2.0
+        with:
+          p12-filepath: ${{ runner.temp }}/dist.p12
+          p12-password: ${{ secrets.APPLE_DIST_CERT_PASSWORD }}
+      - id: profile
+        uses: apple-actions/download-provisioning-profiles@233aa54e59082c0e8a8cf8b0b02c72dea2422ef9 # v7.1.0
+        with:
+          bundle-id: ${{ env.BUNDLE_ID }}
+          profile-type: IOS_APP_STORE
+          issuer-id: ${{ secrets.APPSTORE_ISSUER_ID }}
+          api-key-id: ${{ secrets.APPSTORE_KEY_ID }}
+          api-private-key: ${{ secrets.APPSTORE_API_KEY_P8 }}
+      - name: Archive and export
+        id: build
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          PROFILE: ${{ fromJSON(steps.profile.outputs.profiles)[0].name }}
+        run: |
+          # Manual signing only in this run: the project itself stays on automatic signing.
+          xcodebuild archive \
+            -project GoodsList.xcodeproj \
+            -scheme GoodsList \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/GoodsList.xcarchive" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>$BUNDLE_ID</key><string>$PROFILE</string>
+            </dict>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/GoodsList.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export"
+          VERSION=$(sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' GoodsList.xcodeproj/project.pbxproj | head -1)
+          IPA="GoodsList-$VERSION-${{ github.run_number }}.ipa"
+          mv "$RUNNER_TEMP"/export/*.ipa "$IPA"
+          echo "ipa=$IPA" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: GoodsList-iOS-Store
+          path: iOS/GoodsList-*.ipa
+      - name: Upload to TestFlight
+        if: inputs.testflight
+        uses: apple-actions/upload-testflight-build@665328adbecbc3ad929d3da710696d928b8a7ba9 # v5.9.0
+        with:
+          app-path: iOS/${{ steps.build.outputs.ipa }}
+          issuer-id: ${{ secrets.APPSTORE_ISSUER_ID }}
+          api-key-id: ${{ secrets.APPSTORE_KEY_ID }}
+          api-private-key: ${{ secrets.APPSTORE_API_KEY_P8 }}
