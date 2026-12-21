@@ -227,6 +227,12 @@ final class AppModel: ObservableObject {
         throw failure
     }
 
+    /// Privacy notice of the configured server, nil without a server or notice.
+    func privacyText() async -> String? {
+        guard hasServer, let base = try? normalizedServerURL() else { return nil }
+        return try? await APIClient(baseURL: base).privacyText(language: AppLanguage.current.rawValue)
+    }
+
     func normalizedServerURL() throws -> URL {
         try Self.normalize(serverAddress)
     }

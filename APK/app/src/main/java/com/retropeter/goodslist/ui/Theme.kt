@@ -18,11 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import com.retropeter.goodslist.Appearance
 import com.retropeter.goodslist.R
 
-/** Colors outside the Material roles: list header and connection cloud. */
+/** Colors outside the Material roles: connection cloud and coral. */
 @Immutable
 data class Palette(
-    val header: Color,
-    val onHeader: Color,
     val ok: Color,
     val accent: Color,
     val accentText: Color,
@@ -30,16 +28,12 @@ data class Palette(
 
 // Navy and coral, the same palette as Codex Culinarium.
 private val LightPalette = Palette(
-    header = Color(0xFF16324F),
-    onHeader = Color(0xFFF8F4EA),
     ok = Color(0xFF2E7D4F),
     accent = Color(0xFFE07A5F),
     accentText = Color(0xFFB4513A),
 )
 
 private val DarkPalette = Palette(
-    header = Color(0xFF0F1A28),
-    onHeader = Color(0xFFF1EBDD),
     ok = Color(0xFF7CC79A),
     accent = Color(0xFFE07A5F),
     accentText = Color(0xFFF2967D),

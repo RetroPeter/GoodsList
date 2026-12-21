@@ -23,6 +23,10 @@ const en = {
   aboutSource: "Source code",
   aboutReport: "Report a problem",
   licenses: "Licenses",
+  aboutPrivacy1:
+    "The web interface runs on your own server. It contains no advertising, no usage analysis and no crash reports.",
+  aboutPrivacy2: "Your browser keeps your name, your lists and your settings.",
+  serverPrivacy: "Server privacy notice",
   photosShort: "Photos",
   syncDone: "Connected",
   syncRunning: "Loading",
@@ -191,6 +195,11 @@ const de: Record<keyof typeof en, string> = {
   aboutSource: "Quellcode",
   aboutReport: "Problem melden",
   licenses: "Lizenzen",
+  aboutPrivacy1:
+    "Die Weboberfläche läuft auf deinem eigenen Server. Sie enthält keine Werbung, keine Nutzungsanalyse und keine Absturzberichte.",
+  aboutPrivacy2:
+    "Dein Browser speichert deinen Namen, deine Listen und deine Einstellungen.",
+  serverPrivacy: "Datenschutzhinweis des Servers",
   photosShort: "Fotos",
   syncDone: "Verbunden",
   syncRunning: "Lädt",

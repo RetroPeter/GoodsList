@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.2
+
+- Apps in the style of Codex Culinarium: the list name stands on the parchment page without a navy bar, the cloud and the gear are plain icons, the settings are cards with coral headings.
+- New "About GoodsList" in the apps and on the web: version, www.RetroPeter.de, "Buy me a coffee" in yellow, licence, source code and privacy.
+- iOS: forms in the app colors; on iOS 26 without glass capsules in the list header.
+- Settings: languages written out as "Deutsch" and "English".
+
 ## 1.5.1
 
 - Web interface: new info dialog (version, licence, source code, privacy).

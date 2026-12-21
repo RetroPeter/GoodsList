@@ -99,6 +99,12 @@ struct APIClient {
         try await send(request(path: "info", timeout: timeout), as: APIInfo.self)
     }
 
+    /// The server's privacy notice as Markdown; fails when the server has none.
+    func privacyText(language: String) async throws -> String {
+        let data = try await perform(request(path: "privacy", query: [URLQueryItem(name: "lang", value: language)]))
+        return String(decoding: data, as: UTF8.self)
+    }
+
     func words() async throws -> WordsResponse {
         try await send(request(path: "words"), as: WordsResponse.self)
     }

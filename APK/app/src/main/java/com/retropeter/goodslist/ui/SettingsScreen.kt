@@ -3,6 +3,9 @@
 package com.retropeter.goodslist.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +27,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,8 +47,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -72,7 +72,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     swipeGestures: Boolean,
     onSwipeGestures: (Boolean) -> Unit,
-    lookControls: @Composable () -> Unit,
+    lookControls: @Composable (spelledOut: Boolean) -> Unit,
     listName: String,
     listCode: String?,
     /** The open list lives only on this phone: no code, no sharing, no leaving. */
@@ -84,6 +84,11 @@ fun SettingsScreen(
     onPrivacy: (() -> Unit)?,
 ) {
     var confirmLeave by remember { mutableStateOf(false) }
+    var showAbout by rememberSaveable { mutableStateOf(false) }
+    if (showAbout) {
+        AboutScreen(snackbar, onBack = { showAbout = false }, onPrivacy = onPrivacy)
+        return
+    }
     var name by rememberSaveable { mutableStateOf(initialName) }
     var url by rememberSaveable(initialUrl) { mutableStateOf(initialUrl.takeUnless { it == LOCAL_SERVER }.orEmpty()) }
     var useServer by rememberSaveable(initialUrl) { mutableStateOf(initialUrl != LOCAL_SERVER) }
@@ -105,47 +110,41 @@ fun SettingsScreen(
             )
         },
     ) {
-        NameField(name, onName = { name = it })
-        SwitchRow(R.string.settings_server_title, R.string.settings_server_hint, useServer, { useServer = it }, enabled = !busy)
-        if (useServer) ServerField(url, { url = it }, urlValid, onDone = save)
-        SwitchRow(R.string.settings_swipe_title, R.string.settings_swipe_hint, swipeGestures, onSwipeGestures)
-        lookControls()
+        SettingsCard(R.string.settings_group_personal) {
+            NameField(name, onName = { name = it })
+            lookControls(true)
+            SwitchRow(R.string.settings_swipe_title, R.string.settings_swipe_hint, swipeGestures, onSwipeGestures)
+        }
+        SettingsCard(R.string.settings_group_server) {
+            SwitchRow(R.string.settings_server_title, R.string.settings_server_hint, useServer, { useServer = it }, enabled = !busy)
+            if (useServer) ServerField(url, { url = it }, urlValid, onDone = save)
+        }
         if (listCode != null) {
-            HorizontalDivider()
-            if (!listLocal) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.settings_list_code), modifier = Modifier.weight(1f))
-                    SelectionContainer {
-                        Text(
-                            ShareLinks.formatCode(listCode),
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            SettingsCard(R.string.settings_group_list) {
+                if (!listLocal) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.settings_list_code), modifier = Modifier.weight(1f))
+                        SelectionContainer {
+                            Text(
+                                ShareLinks.formatCode(listCode),
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
+                    WideTextButton(R.string.action_share, onShare)
                 }
-                WideTextButton(R.string.action_share, onShare)
+                WideTextButton(R.string.action_library, onLibrary)
+                if (!listLocal) WideTextButton(R.string.action_leave) { confirmLeave = true }
             }
-            WideTextButton(R.string.action_library, onLibrary)
-            if (!listLocal) WideTextButton(R.string.action_leave) { confirmLeave = true }
-            HorizontalDivider()
         }
         Button(onClick = save, enabled = valid, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Text(stringResource(R.string.dialog_save))
         }
         BusyAndError(busy, error)
-        HorizontalDivider()
-        val uriHandler = LocalUriHandler.current
-        val context = LocalContext.current
-        val version = remember {
-            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
-                .getOrNull().orEmpty()
+        SettingsCard(R.string.settings_group_about) {
+            WideTextButton(R.string.about_title) { showAbout = true }
         }
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.settings_version), modifier = Modifier.weight(1f))
-            Text(version, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        onPrivacy?.let { WideTextButton(R.string.action_privacy, it) }
-        WideTextButton(R.string.settings_github) { runCatching { uriHandler.openUri(GITHUB_URL) } }
     }
     if (confirmLeave) {
         AlertDialog(
@@ -263,9 +262,35 @@ private fun SwitchRow(title: Int, hint: Int, checked: Boolean, onChange: (Boolea
     }
 }
 
+/** Coral capitals over a card, as in Codex Culinarium. */
+@Composable
+private fun SettingsCard(title: Int, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            stringResource(title).uppercase(),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.sp,
+            color = LocalPalette.current.accentText,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content,
+            )
+        }
+    }
+}
+
 @Composable
 private fun WideTextButton(text: Int, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(text)) }
 }
 
-private const val GITHUB_URL = "https://github.com/RetroPeter/GoodsList"

@@ -22,7 +22,7 @@ import com.retropeter.goodslist.R
 
 /** Appearance (system, light, dark) and language, as in Codex Culinarium. */
 @Composable
-internal fun LookControls(look: Look, onLanguage: (Language) -> Unit) {
+internal fun LookControls(look: Look, onLanguage: (Language) -> Unit, spelledOut: Boolean = false) {
     val context = LocalContext.current
     val language = look.language(context)
     Column(
@@ -41,10 +41,13 @@ internal fun LookControls(look: Look, onLanguage: (Language) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
         Segmented(
-            options = Language.entries.map { it to it.tag.uppercase() },
+            // Settings: each language in its own name, whatever the app's language.
+            options = Language.entries.map {
+                it to if (spelledOut) (if (it == Language.DE) "Deutsch" else "English") else it.tag.uppercase()
+            },
             selected = language,
             onSelect = { if (it != language) onLanguage(it) },
-            modifier = Modifier.width(180.dp),
+            modifier = Modifier.width(if (spelledOut) 260.dp else 180.dp),
         )
     }
 }

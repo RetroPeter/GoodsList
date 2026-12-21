@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,7 +49,7 @@ internal fun cloudOf(state: UiState): Cloud? = when {
     else -> Cloud.DONE
 }
 
-/** Navy head of the list: name with the list menu, cloud, settings, counts, share and photos. */
+/** Head of the list: name with the list menu, cloud, settings, counts, share and photos. */
 @Composable
 internal fun ListHeader(
     state: UiState,
@@ -59,9 +59,9 @@ internal fun ListHeader(
     onShare: () -> Unit,
     onPhotos: () -> Unit,
 ) {
-    val palette = LocalPalette.current
-    val ink = palette.onHeader
-    Surface(color = palette.header, contentColor = ink) {
+    // Like Codex Culinarium: the title sits on the parchment page, no bar.
+    val ink = MaterialTheme.colorScheme.onSurface
+    Surface(color = MaterialTheme.colorScheme.background, contentColor = ink) {
         Column(
             modifier = Modifier
                 .statusBarsPadding()
@@ -71,10 +71,9 @@ internal fun ListHeader(
                 Box(Modifier.weight(1f)) { selector(ink) }
                 // Two separate buttons: connection and settings.
                 cloudOf(state)?.let { cloud ->
-                    HeaderSquare(cloud.icon, cloud.label, cloudTint(cloud)) { onCloud(cloud) }
-                    Spacer(Modifier.width(8.dp))
+                    HeaderIcon(cloud.icon, cloud.label, cloudTint(cloud)) { onCloud(cloud) }
                 }
-                HeaderSquare(R.drawable.ic_settings, R.string.action_settings, MaterialTheme.colorScheme.onSurface, onSettings)
+                HeaderIcon(R.drawable.ic_settings, R.string.action_settings, ink, onSettings)
             }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -85,7 +84,7 @@ internal fun ListHeader(
                 Text(
                     stringResource(R.string.list_counts, state.items.size - done, done),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = ink.copy(alpha = 0.75f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -96,16 +95,17 @@ internal fun ListHeader(
             }
         }
     }
-    // Dark mode: the header shares the page color, a line sets it apart.
-    if (palette.header == MaterialTheme.colorScheme.background) HorizontalDivider()
 }
 
 @Composable
 private fun HeaderButton(icon: Int, label: Int, ink: Color, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
-        border = BorderStroke(1.dp, ink.copy(alpha = 0.45f)),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = ink,
+        ),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp))
@@ -126,19 +126,10 @@ private fun cloudTint(cloud: Cloud): Color {
     }
 }
 
-/** Card-colored square, so green and red also read on the navy header. */
+/** A plain icon with a full-size tap area, as in Codex Culinarium. */
 @Composable
-private fun HeaderSquare(icon: Int, label: Int, tint: Color, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.small,
-        color = colors.surfaceContainer,
-        border = BorderStroke(1.dp, colors.outlineVariant),
-        modifier = Modifier.size(40.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), contentDescription = stringResource(label), tint = tint)
-        }
+private fun HeaderIcon(icon: Int, label: Int, tint: Color, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(painterResource(icon), contentDescription = stringResource(label), tint = tint, modifier = Modifier.size(26.dp))
     }
 }

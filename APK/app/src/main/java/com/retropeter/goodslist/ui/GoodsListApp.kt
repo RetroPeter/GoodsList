@@ -201,19 +201,18 @@ fun GoodsListApp(vm: GoodsListViewModel, look: Look, onLanguage: (Language) -> U
             }
         }
 
-        // Light status bar icons on the navy list header and in dark mode.
-        val navyTop = state.screen == Screen.LIST && !showSettings && !showLibrary
+        // Status bar icons follow the chosen look, not only the phone's.
         val window = LocalActivity.current?.window
         SideEffect {
             window?.let {
                 WindowCompat.getInsetsController(it, it.decorView).run {
-                    isAppearanceLightStatusBars = !dark && !navyTop
+                    isAppearanceLightStatusBars = !dark
                     isAppearanceLightNavigationBars = !dark
                 }
             }
         }
-        val lookControls: @Composable () -> Unit = {
-            LookControls(look, onLanguage)
+        val lookControls: @Composable (Boolean) -> Unit = { spelledOut ->
+            LookControls(look, onLanguage, spelledOut)
         }
 
         Box(modifier = Modifier.fillMaxSize()) {

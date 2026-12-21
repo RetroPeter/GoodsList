@@ -48,7 +48,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 LIST_HEADER = "X-GoodsList-List"
 TIMEOUT = 15
 # The server holds /events up to GOODSLIST_LONG_POLL_SECONDS (25 s by

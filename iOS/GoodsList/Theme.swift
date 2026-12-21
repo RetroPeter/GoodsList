@@ -14,9 +14,6 @@ enum Palette {
     /// Buttons: navy on parchment, parchment on navy.
     static let button = dynamic(0x16324F, 0xF1EBDD)
     static let onButton = dynamic(0xF8F4EA, 0x0F1A28)
-    /// List header: navy in light mode, the page color in dark mode.
-    static let header = dynamic(0x16324F, 0x0F1A28)
-    static let onHeader = dynamic(0xF8F4EA, 0xF1EBDD)
     static let ok = dynamic(0x2E7D4F, 0x7CC79A)
     /// The add button: coral with navy text in both modes.
     static let onAccent = Color(hex: 0x16324F)
@@ -94,20 +91,74 @@ enum Appearance: String, CaseIterable {
     }
 }
 
+/// A Form in the app's colors: parchment page, card-colored rows, instead of
+/// the system's white and gray.
+struct AppForm<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Form {
+            Group { content }
+                .listRowBackground(Palette.card)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Palette.background)
+    }
+}
+
+/// The yellow and near-black of the "Buy me a coffee" brand, the same everywhere.
+enum Coffee {
+    static let yellow = Color(hex: 0xFFDD00)
+    static let ink = Color(hex: 0x0D0C22)
+}
+
 /// Appearance and language, as in Codex Culinarium: navy marks the chosen option.
 struct LookControls: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            AppearanceControl()
+            LanguageControl()
+                .frame(width: 180)
+        }
+    }
+}
+
+struct AppearanceControl: View {
     @AppStorage("appearance") private var appearance = Appearance.system
+
+    var body: some View {
+        Segmented(options: Appearance.allCases, selected: $appearance) { Text($0.label) }
+    }
+}
+
+/// [spelledOut]: "Deutsch" and "English" (settings) instead of "DE" and "EN".
+struct LanguageControl: View {
+    var spelledOut = false
     @AppStorage(AppLanguage.storageKey) private var language = AppLanguage.current.rawValue
 
     var body: some View {
-        VStack(spacing: 12) {
-            Segmented(options: Appearance.allCases, selected: $appearance) { Text($0.label) }
-            Segmented(options: AppLanguage.allCases, selected: Binding(
-                get: { AppLanguage(rawValue: language) ?? .current },
-                set: { language = $0.rawValue }
-            )) { Text($0.rawValue.uppercased()) }
-                .frame(width: 180)
+        Segmented(options: AppLanguage.allCases, selected: Binding(
+            get: { AppLanguage(rawValue: language) ?? .current },
+            set: { language = $0.rawValue }
+        )) { option in
+            // Each language in its own name, whatever the app's language.
+            Text(verbatim: spelledOut ? (option == .de ? "Deutsch" : "English") : option.rawValue.uppercased())
         }
+    }
+}
+
+/// Section title in a form: small coral capitals, as in Codex Culinarium.
+struct FormHeader: View {
+    let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) { self.title = title }
+
+    var body: some View {
+        Text(title)
+            .font(.sans(.footnote, .semibold))
+            .tracking(1)
+            .textCase(.uppercase)
+            .foregroundStyle(Palette.accentText)
     }
 }
 

@@ -49,7 +49,7 @@ fun WelcomeScreen(
     error: AppError?,
     snackbar: SnackbarHostState,
     onSave: (String, String) -> Unit,
-    lookControls: @Composable () -> Unit,
+    lookControls: @Composable (spelledOut: Boolean) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     // "Without server" tapped with an empty name: the name field says what is missing.
@@ -121,7 +121,7 @@ fun WelcomeScreen(
             )
         }
         Spacer(Modifier.height(4.dp))
-        lookControls()
+        lookControls(false)
     }
 }
 

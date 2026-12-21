@@ -144,7 +144,7 @@ struct JoinSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AppForm {
                 Section {
                     TextField("Code oder Einladungslink", text: $input, axis: .vertical)
                         .lineLimit(1...4)
@@ -190,7 +190,7 @@ struct NewListSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AppForm {
                 Section("Name der neuen Liste") {
                     TextField("z. B. Wochenende", text: $name)
                 }

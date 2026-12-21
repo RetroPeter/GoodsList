@@ -1031,9 +1031,9 @@ textarea:focus-visible {
   width: 44px;
   height: 44px;
   flex-shrink: 0;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: 10px;
-  background: var(--surface);
+  background: none;
   color: var(--text);
 }
 .cloud:hover {
@@ -1231,37 +1231,59 @@ textarea:focus-visible {
   }
 }
 
-/* Info dialog */
-.about-head {
+/* Info dialog, centered sections with lines between, as in Codex Culinarium */
+.about-section {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   text-align: center;
+  padding: 18px 0;
+}
+.about-section + .about-section {
+  border-top: 1px solid var(--border);
+}
+.about-section p {
+  margin: 0;
+}
+.about-section h3 {
+  margin: 0;
+  font-size: 1rem;
 }
 .about-logo {
   width: 72px;
   height: 72px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .about-title {
   font-family: var(--serif);
   font-size: 1.6rem;
   font-weight: 600;
 }
-.about-text {
-  text-align: center;
-}
-.about-coffee {
+.about-link {
+  border: 0;
+  background: none;
+  padding: 4px;
+  color: var(--accent-text);
+  font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
 }
-.about-center,
+.about-link:hover {
+  text-decoration: underline;
+}
 .about-links {
   display: flex;
-  justify-content: center;
   flex-wrap: wrap;
-  gap: 8px;
+  justify-content: center;
+  gap: 4px 14px;
 }
-.about-links .button {
+/* "Buy me a coffee" in its own brand yellow, the same in all apps. */
+.about-coffee,
+.about-coffee:hover {
+  margin-top: 8px;
+  background: #ffdd00;
+  border-color: #ffdd00;
+  color: #0d0c22;
   text-decoration: none;
 }

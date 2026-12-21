@@ -129,7 +129,7 @@ struct PhotoAddSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AppForm {
                 Section {
                     if let image {
                         Image(uiImage: image)

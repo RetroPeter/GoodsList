@@ -36,7 +36,6 @@ struct GoodsListView: View {
     @State private var showRename = false
     @State private var renamedTitle = ""
     @State private var showDelete = false
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         NavigationStack {
@@ -53,21 +52,10 @@ struct GoodsListView: View {
             .scrollDisabled(dragId != nil)
             .background(Palette.background.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
-            // Navy bar with light status bar text, like the list header below it.
-            .toolbarBackground(Palette.header, for: .navigationBar)
+            // Like Codex Culinarium: the title sits on the parchment page, no bar.
+            .toolbarBackground(Palette.background, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { listMenu }
-                // Two separate buttons: connection and settings.
-                ToolbarItem(placement: .topBarTrailing) { cloudButton }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { sheet = .settings } label: {
-                        headerSquare("Settings", color: Palette.ink)
-                    }
-                    .accessibilityLabel("Einstellungen")
-                }
-            }
+            .modifier(HeaderItems(leading: listMenu, cloud: cloudButton, settings: settingsButton))
             .sheet(item: $sheet) { active in
                 sheetContent(active)
             }
@@ -100,12 +88,19 @@ struct GoodsListView: View {
 
     // MARK: - Header
 
-    /// Counts, share and photos under the list name, on the navy header.
+    private var settingsButton: some View {
+        Button { sheet = .settings } label: {
+            headerIcon("Settings", color: Palette.ink)
+        }
+        .accessibilityLabel("Einstellungen")
+    }
+
+    /// Counts, share and photos under the list name.
     private var headerBar: some View {
         HStack(spacing: 8) {
             Text(loc("%lld offen · %lld erledigt", model.openItems.count, model.doneItems.count))
                 .font(.sans(.subheadline))
-                .foregroundStyle(Palette.onHeader.opacity(0.75))
+                .foregroundStyle(Palette.muted)
                 .lineLimit(1)
             Spacer(minLength: 0)
             // A list on this iPhone has no code to share.
@@ -120,21 +115,18 @@ struct GoodsListView: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)
-        .padding(.bottom, 14)
-        .background(Palette.header)
-        .overlay(alignment: .bottom) {
-            // Dark mode: the header shares the page color, a line sets it apart.
-            if colorScheme == .dark { Palette.line.frame(height: 1) }
-        }
+        .padding(.bottom, 10)
+        .background(Palette.background)
     }
 
     private func headerLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
         Label(title, systemImage: systemImage)
             .font(.sans(.subheadline, .semibold))
-            .foregroundStyle(Palette.onHeader)
+            .foregroundStyle(Palette.ink)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .overlay(Capsule().stroke(Palette.onHeader.opacity(0.45)))
+            .background(Palette.card, in: Capsule())
+            .overlay(Capsule().stroke(Palette.line))
     }
 
     private enum Cloud {
@@ -181,22 +173,21 @@ struct GoodsListView: View {
                 }
                 Task { try? await model.refresh() }
             } label: {
-                headerSquare(cloud.image, color: cloud.color)
+                headerIcon(cloud.image, color: cloud.color)
             }
             .accessibilityLabel(cloud.label)
         }
     }
 
-    /// Card-colored square on the navy header, so green and red also read there.
-    private func headerSquare(_ image: String, color: Color) -> some View {
+    /// A plain icon with a full-size tap area, as in Codex Culinarium.
+    private func headerIcon(_ image: String, color: Color) -> some View {
         Image(image)
             .renderingMode(.template)
             .resizable()
-            .frame(width: 22, height: 22)
+            .frame(width: 26, height: 26)
             .foregroundStyle(color)
-            .frame(width: 36, height: 36)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Palette.line))
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 
     @ViewBuilder private var offlineBanner: some View {
@@ -252,15 +243,15 @@ struct GoodsListView: View {
                 Label(LocalizedStringKey(model.isLocal ? "Liste löschen" : "Liste verlassen und löschen"), systemImage: "trash")
             }
         } label: {
-            // Same as the Android app: cart, name of the current list, arrow.
+            // Same as the Android app: name of the current list, arrow.
             HStack(spacing: 6) {
                 Text(model.listName)
-                    .font(.serif(24))
+                    .font(.serif(30, relativeTo: .largeTitle))
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
                     .font(.caption.weight(.bold))
             }
-            .foregroundStyle(Palette.onHeader)
+            .foregroundStyle(Palette.ink)
         }
         .accessibilityLabel("Listen")
     }
@@ -590,7 +581,7 @@ struct AddItemSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AppForm {
                 Section {
                     HStack(spacing: 10) {
                         TextField("z. B. Milch, Brot, Äpfel", text: $text, axis: .vertical)
@@ -683,7 +674,7 @@ struct ItemEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AppForm {
                 Section {
                     HStack {
                         TextField("Artikel", text: $text)
@@ -751,6 +742,34 @@ struct AmountSection: View {
                         .buttonStyle(.borderless)
                     }
                 }
+            }
+        }
+    }
+}
+
+/// List name, then two separate buttons: connection and settings. iOS 26
+/// wraps toolbar items in glass capsules; the header draws its own buttons.
+private struct HeaderItems<Leading: View, Cloud: View, Settings: View>: ViewModifier {
+    let leading: Leading
+    let cloud: Cloud
+    let settings: Settings
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.toolbar {
+                ToolbarItem(placement: .topBarLeading) { leading }
+                    .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarTrailing) { cloud }
+                    .sharedBackgroundVisibility(.hidden)
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) { settings }
+                    .sharedBackgroundVisibility(.hidden)
+            }
+        } else {
+            content.toolbar {
+                ToolbarItem(placement: .topBarLeading) { leading }
+                ToolbarItem(placement: .topBarTrailing) { cloud }
+                ToolbarItem(placement: .topBarTrailing) { settings }
             }
         }
     }

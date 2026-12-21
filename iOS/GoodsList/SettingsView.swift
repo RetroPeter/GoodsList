@@ -70,10 +70,8 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                profileSection
-                gesturesSection
-                lookSection
+            AppForm {
+                personalSection
                 listsSection
                 serverSection
                 aboutSection
@@ -107,30 +105,49 @@ struct SettingsView: View {
         }
     }
 
-    private var profileSection: some View {
-        Section("Dein Profil") {
-            TextField("Dein Name (optional)", text: $author)
-                .onAppear { author = model.authorName }
-                .onChange(of: author) { _, value in
-                    model.authorName = value
-                    UserDefaults.standard.set(value, forKey: "authorName")
-                }
-        }
-    }
-
-    private var gesturesSection: some View {
+    /// Name, look, language and gestures in one card, as in Codex Culinarium.
+    private var personalSection: some View {
         Section {
-            Toggle("Wischgesten", isOn: $swipeGestures)
-        } footer: {
-            Text("Nach links wischen löscht einen Artikel, nach rechts wischen bearbeitet ihn.")
-        }
-    }
-
-    private var lookSection: some View {
-        Section("Darstellung und Sprache") {
-            LookControls()
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
+            Label {
+                TextField("Dein Name (optional)", text: $author)
+                    .onAppear { author = model.authorName }
+                    .onChange(of: author) { _, value in
+                        model.authorName = value
+                        UserDefaults.standard.set(value, forKey: "authorName")
+                    }
+            } icon: {
+                Image(systemName: "person")
+            }
+            Label {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Darstellung")
+                    AppearanceControl().frame(maxWidth: 320)
+                }
+            } icon: {
+                Image(systemName: "paintpalette")
+            }
+            Label {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Sprache")
+                    LanguageControl(spelledOut: true).frame(width: 240)
+                }
+            } icon: {
+                Image(systemName: "character.bubble")
+            }
+            Label {
+                Toggle(isOn: $swipeGestures) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Wischgesten")
+                        Text("Nach links wischen löscht einen Artikel, nach rechts wischen bearbeitet ihn.")
+                            .font(.sans(.footnote))
+                            .foregroundStyle(Palette.muted)
+                    }
+                }
+            } icon: {
+                Image(systemName: "hand.draw")
+            }
+        } header: {
+            FormHeader("Persönlich")
         }
     }
 
@@ -170,7 +187,7 @@ struct SettingsView: View {
                 }
             }
         } header: {
-            Text("Meine Listen")
+            FormHeader("Meine Listen")
         }
     }
 
@@ -187,14 +204,18 @@ struct SettingsView: View {
                 }
                 .disabled(server.trimmed.isEmpty || model.isBusy)
             } header: {
-                Text("Server")
+                FormHeader("Server")
             } footer: {
                 Text("Ohne Server bleiben deine Listen nur auf diesem iPhone (ohne Backup). Mit Server lassen sie sich teilen; vorhandene Listen kannst du dorthin übertragen. Ohne http(s):// probiert die App zuerst https, dann http (http nur im Heimnetz).")
             }
         } else {
-            Section("Server") {
-                LabeledContent("Adresse", value: model.serverAddress)
-                Button("Verbindung aktualisieren") {
+            Section {
+                Label {
+                    LabeledContent("Adresse", value: model.serverAddress)
+                } icon: {
+                    Image(systemName: "server.rack")
+                }
+                Button {
                     Task {
                         do {
                             try await model.refresh()
@@ -203,18 +224,24 @@ struct SettingsView: View {
                             model.errorMessage = error.localizedDescription
                         }
                     }
+                } label: {
+                    Label("Verbindung aktualisieren", systemImage: "arrow.clockwise")
                 }
+            } header: {
+                FormHeader("Server")
             }
         }
     }
 
     private var aboutSection: some View {
         Section {
-            LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-            Link("GitHub", destination: URL(string: "https://github.com/RetroPeter/GoodsList")!)
-            Text("Kostenlos · Open Source (AGPL v3) · Keine Werbung")
-                .font(.sans(.footnote))
-                .foregroundStyle(.secondary)
+            NavigationLink {
+                AboutView()
+            } label: {
+                Label("Über GoodsList", systemImage: "info.circle")
+            }
+        } header: {
+            FormHeader("Über")
         }
     }
 }
@@ -227,7 +254,7 @@ struct BundleShareView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            AppForm {
                 Section {
                     ForEach(model.memberships.filter { !$0.isLocal }) { entry in
                         Button {
