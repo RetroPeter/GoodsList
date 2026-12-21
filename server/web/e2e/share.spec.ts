@@ -3,17 +3,15 @@ import { test, expect } from "@playwright/test";
 async function start(page: any, name: string, path = "/") {
   await page.goto(path);
   await page.getByLabel("Dein Name").fill(name);
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
 }
 async function newList(page: any, title: string, first: boolean) {
   await page
     .getByRole("button", {
-      name: first ? "Neue Einkaufsliste" : "Neue Liste",
+      name: "Neue Einkaufsliste",
       exact: true,
     })
+    .first()
     .click();
   await page.getByLabel("Name der Liste").fill(title);
   await page

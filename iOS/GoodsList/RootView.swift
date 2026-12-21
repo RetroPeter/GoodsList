@@ -1,10 +1,10 @@
 import SwiftUI
 import UIKit
 
-let brandGreen = Color(red: 0.16, green: 0.48, blue: 0.34)
-
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
+    @AppStorage("appearance") private var appearance = Appearance.system
+    @AppStorage(AppLanguage.storageKey) private var language = AppLanguage.current.rawValue
 
     var body: some View {
         Group {
@@ -14,86 +14,125 @@ struct RootView: View {
                 WelcomeView()
             }
         }
-        .tint(brandGreen)
+        .font(.sans(.body))
+        .tint(Palette.ink)
+        .preferredColorScheme(appearance.scheme)
+        // SwiftUI texts follow this locale; loc() reads the same setting.
+        .environment(\.locale, Locale(identifier: language))
+        // Rebuilt on a language change: texts made with loc() follow too.
+        .id(language)
         .errorAlert()
         .uploadOffer()
     }
 }
 
+/// First start in the style of Codex Culinarium: everything centered, look and language at the bottom.
 struct WelcomeView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showingJoin = false
 
     var body: some View {
         ZStack {
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            Palette.background.ignoresSafeArea()
             ScrollView {
-                VStack(spacing: 26) {
-                    Spacer(minLength: 24)
-                    Image("Logo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 112, height: 112)
-                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    VStack(spacing: 8) {
-                        Text("App-Name")
-                            .font(.largeTitle.bold())
-                        Text("Einfach, selbst gehostet, privat.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                VStack(spacing: 18) {
+                    StackedLogo()
+                        .padding(.top, 32)
+                    Text("Die gemeinsame Einkaufsliste für Familie oder WG. Trag deinen Namen und deinen Server ein.")
+                        .font(.sans(.body))
+                        .foregroundStyle(Palette.muted)
+                        .multilineTextAlignment(.center)
+                    BorderField(label: "Dein Name", hint: "Steht bei den Einträgen, die du hinzufügst", text: $model.authorName)
+                        .textInputAutocapitalization(.words)
+                        .onChange(of: model.authorName) { _, value in
+                            UserDefaults.standard.set(value, forKey: "authorName")
+                        }
+                    BorderField(
+                        label: "Server",
+                        hint: "Ohne http(s):// probiert die App zuerst https, dann http.",
+                        text: $model.serverAddress
+                    )
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.URL)
+                    .autocorrectionDisabled()
+                    Button {
+                        Task { await model.createList(name: loc("Einkaufsliste")) }
+                    } label: {
+                        HStack {
+                            if model.isBusy { ProgressView().tint(Palette.onButton) }
+                            Text("Neue Liste erstellen")
+                        }
+                        .font(.sans(.headline, .semibold))
+                        .foregroundStyle(Palette.onButton)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(Palette.button, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
-                    card
-                    Text("Deine Listen bleiben auf deinem eigenen Server.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.bottom, 12)
+                    .buttonStyle(.plain)
+                    .disabled(model.isBusy || model.serverAddress.trimmed.isEmpty)
+                    .opacity(model.serverAddress.trimmed.isEmpty ? 0.5 : 1)
+                    Button("Einer Liste beitreten") { showingJoin = true }
+                        .font(.sans(.subheadline, .semibold))
+                        .foregroundStyle(Palette.ink)
+                    VStack(spacing: 6) {
+                        Text("Kein Server? Kein Problem.")
+                            .foregroundStyle(Palette.muted)
+                        Button("Ohne Server nutzen") { model.createLocalList(name: loc("Einkaufsliste")) }
+                            .font(.sans(.headline, .semibold))
+                            .foregroundStyle(Palette.ink)
+                            .disabled(model.isBusy)
+                        Text("Deine Listen bleiben nur auf diesem iPhone und sind in keinem Backup enthalten: Beim Löschen der App oder einem Gerätewechsel gehen sie verloren. Einen Server kannst du später in den Einstellungen eintragen.")
+                            .font(.sans(.footnote))
+                            .foregroundStyle(Palette.muted)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(.top, 8)
+                    LookControls()
+                        .padding(.top, 8)
+                        .padding(.bottom, 24)
                 }
-                .padding(.horizontal, 22)
+                .frame(maxWidth: 480)
+                .padding(.horizontal, 24)
+                .frame(maxWidth: .infinity)
             }
         }
         .sheet(isPresented: $showingJoin) {
             JoinSheet()
         }
     }
+}
 
-    private var card: some View {
-        VStack(alignment: .center, spacing: 14) {
-            Label("Dein eigener Server", systemImage: "server.rack")
-                .font(.headline)
-                .frame(maxWidth: .infinity, alignment: .center)
-            TextField("https://liste.example.org", text: $model.serverAddress)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.URL)
-                .autocorrectionDisabled()
+/// Text field with its label on the border and the text in the middle, as in Codex Culinarium.
+struct BorderField: View {
+    let label: LocalizedStringKey
+    let hint: LocalizedStringKey
+    @Binding var text: String
+
+    var body: some View {
+        VStack(spacing: 6) {
+            TextField("", text: $text)
                 .multilineTextAlignment(.center)
-                .padding(14)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
-            Button {
-                Task { await model.createList(name: loc("Einkaufsliste")) }
-            } label: {
-                HStack {
-                    if model.isBusy { ProgressView().tint(.white) }
-                    Text("Neue Liste erstellen")
+                .font(.sans(.body))
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 52)
+                .background(Palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.line))
+                .overlay(alignment: .top) {
+                    Text(label)
+                        .font(.sans(.caption, .medium))
+                        .foregroundStyle(Palette.muted)
+                        .padding(.horizontal, 6)
+                        .background(Palette.background)
+                        .offset(y: -8)
+                        .accessibilityHidden(true)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 15)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(model.isBusy || model.serverAddress.trimmed.isEmpty)
-            Button("Vorhandener Liste beitreten") { showingJoin = true }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 4)
-            Divider()
-            Button("Ohne Server nutzen") { model.createLocalList(name: loc("Einkaufsliste")) }
-                .frame(maxWidth: .infinity)
-                .disabled(model.isBusy)
-            Text("Deine Listen bleiben nur auf diesem iPhone und sind in keinem Backup enthalten: Beim Löschen der App oder einem Gerätewechsel gehen sie verloren. Einen Server kannst du später in den Einstellungen eintragen.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .accessibilityLabel(label)
+            Text(hint)
+                .font(.sans(.footnote))
+                .foregroundStyle(Palette.muted)
                 .multilineTextAlignment(.center)
         }
-        .padding(20)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 24))
+        .padding(.top, 8)
     }
 }
 

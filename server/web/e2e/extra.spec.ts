@@ -9,17 +9,16 @@ test("privacy then shared-link confirmation does not silently save membership", 
   const { code } = await created.json();
   await page.goto("http://127.0.0.1:8089/#" + code);
   await page.getByLabel("Dein Name").fill("Anna");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
   await page.getByRole("button", { name: "Verstanden", exact: true }).click();
   await expect(
     page.getByRole("dialog", { name: "Dieser Liste beitreten?" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Abbrechen", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Neue Einkaufsliste", exact: true }),
+    page
+      .getByRole("button", { name: "Neue Einkaufsliste", exact: true })
+      .first(),
   ).toBeVisible();
   expect(
     await page.evaluate(
@@ -34,10 +33,7 @@ test("privacy then shared-link confirmation does not silently save membership", 
     ),
   ).toEqual([]);
 });
-test("reorders using only the drag handle", async ({
-  page,
-  request,
-}) => {
+test("reorders using only the drag handle", async ({ page, request }) => {
   const created = await request.post("/lists", {
     data: { name: "Reihenfolge" },
   });
@@ -49,14 +45,9 @@ test("reorders using only the drag handle", async ({
   });
   await page.goto("/#" + code);
   await page.getByLabel("Dein Name").fill("Anna");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
-    .click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const rows = page.locator(".list-content > .items > .item");
   await expect(rows).toHaveCount(3);
   await expect(rows.locator(".move-actions")).toHaveCount(0);
@@ -76,9 +67,7 @@ test("an invitation offers the open-in-app action before entering a browser name
   const { code } = await response.json();
   await page.goto("/#" + code);
   await expect(
-    page
-      .getByRole("dialog")
-      .getByRole("link", { name: "In App öffnen" }),
+    page.getByRole("link", { name: "In App öffnen" }),
   ).toHaveAttribute("href", /^goodslist:\/\/join\?api=/);
   expect(
     await page.evaluate(() =>
@@ -96,15 +85,12 @@ test("a newer photo selection wins even when the older decode finishes later", a
   const { code } = await response.json();
   await page.goto("/#" + code);
   await page.getByLabel("Dein Name").fill("Anna");
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
+    .getByRole("button", { name: "Foto hinzufügen", exact: true })
     .click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   const make = async (color: string) =>
     Buffer.from(
       await page.evaluate((color) => {
@@ -163,15 +149,12 @@ test("an item draft survives disconnecting and reconnecting", async ({
   const { code } = await response.json();
   await page.goto("/#" + code);
   await page.getByLabel("Dein Name").fill("Anna");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
-    .click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Hinzufügen", exact: true }),
+  ).toBeEnabled();
   await page.getByLabel("Was fehlt?").fill("Ungespeicherter Entwurf");
   await context.setOffline(true);
   await context.setOffline(false);

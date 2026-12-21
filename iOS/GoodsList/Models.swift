@@ -1,13 +1,32 @@
 import Foundation
 
-/// Localized text for plain `String` values (SwiftUI literals localize themselves).
-/// The German text is the key; Localizable.strings holds the translations.
+/// Language of the app, chosen on the welcome screen and in the settings.
+enum AppLanguage: String, CaseIterable {
+    case de, en
+
+    static let storageKey = "language"
+
+    /// The chosen language, else German for a German device.
+    static var current: AppLanguage {
+        if let saved = UserDefaults.standard.string(forKey: storageKey), let language = AppLanguage(rawValue: saved) {
+            return language
+        }
+        return Locale.preferredLanguages.first?.hasPrefix("de") == true ? .de : .en
+    }
+
+    var bundle: Bundle {
+        Bundle.main.path(forResource: rawValue, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
+    }
+}
+
+/// Localized text for plain `String` values; SwiftUI literals follow the `locale`
+/// the root view sets. The German text is the key; Localizable.strings holds the translations.
 func loc(_ key: String) -> String {
-    NSLocalizedString(key, comment: "")
+    AppLanguage.current.bundle.localizedString(forKey: key, value: nil, table: nil)
 }
 
 func loc(_ key: String, _ args: CVarArg...) -> String {
-    String(format: NSLocalizedString(key, comment: ""), arguments: args)
+    String(format: loc(key), arguments: args)
 }
 
 extension String {

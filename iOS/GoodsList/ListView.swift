@@ -36,6 +36,7 @@ struct GoodsListView: View {
     @State private var showRename = false
     @State private var renamedTitle = ""
     @State private var showDelete = false
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         NavigationStack {
@@ -50,13 +51,21 @@ struct GoodsListView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 84) }
             .overlay(alignment: .bottomTrailing) { addButton }
             .scrollDisabled(dragId != nil)
-            .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+            .background(Palette.background.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
+            // Navy bar with light status bar text, like the list header below it.
+            .toolbarBackground(Palette.header, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { listMenu }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { sheet = .settings } label: { Image(systemName: "gearshape") }
-                        .accessibilityLabel("Einstellungen")
+                    HStack(spacing: 6) {
+                        cloudButton
+                        Button { sheet = .settings } label: { Image(systemName: "slider.horizontal.3") }
+                            .foregroundStyle(Palette.onHeader)
+                            .accessibilityLabel("Einstellungen")
+                    }
                 }
             }
             .sheet(item: $sheet) { active in
@@ -80,7 +89,109 @@ struct GoodsListView: View {
                     if SyncFailure.of(error) != .offline { model.errorMessage = friendlyMessage(error) }
                 }
             }
-            .safeAreaInset(edge: .top, spacing: 0) { offlineBanner }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    headerBar
+                    offlineBanner
+                }
+            }
+        }
+    }
+
+    // MARK: - Header
+
+    /// Counts, share and photos under the list name, on the navy header.
+    private var headerBar: some View {
+        HStack(spacing: 8) {
+            Text(loc("%lld offen · %lld erledigt", model.openItems.count, model.doneItems.count))
+                .font(.sans(.subheadline))
+                .foregroundStyle(Palette.onHeader.opacity(0.75))
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            // A list on this iPhone has no code to share.
+            if let active = model.activeMembership, !active.isLocal {
+                ShareLink(item: model.shareText(for: active)) {
+                    headerLabel("Teilen", systemImage: "square.and.arrow.up")
+                }
+            }
+            Button { sheet = .library } label: {
+                headerLabel("Fotos", systemImage: "photo")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 14)
+        .background(Palette.header)
+        .overlay(alignment: .bottom) {
+            // Dark mode: the header shares the page color, a line sets it apart.
+            if colorScheme == .dark { Palette.line.frame(height: 1) }
+        }
+    }
+
+    private func headerLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.sans(.subheadline, .semibold))
+            .foregroundStyle(Palette.onHeader)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .overlay(Capsule().stroke(Palette.onHeader.opacity(0.45)))
+    }
+
+    private enum Cloud {
+        case done, syncing, offline
+
+        var image: String {
+            switch self {
+            case .done: "CloudDone"
+            case .syncing: "CloudSync"
+            case .offline: "CloudOff"
+            }
+        }
+
+        var label: LocalizedStringKey {
+            switch self {
+            case .done: "Verbunden"
+            case .syncing: "Gleicht ab"
+            case .offline: "Server nicht erreichbar"
+            }
+        }
+
+        var color: Color {
+            switch self {
+            case .done: Palette.ok
+            case .syncing: Palette.ink
+            case .offline: Palette.muted
+            }
+        }
+    }
+
+    /// nil = the list lives only on this iPhone: nothing to sync, no cloud.
+    private var cloud: Cloud? {
+        if model.isLocal { return nil }
+        if model.isOffline { return .offline }
+        return model.isBusy || model.pendingCount > 0 ? .syncing : .done
+    }
+
+    /// Connection of a server list, as in Codex Culinarium; a tap loads the list again.
+    @ViewBuilder private var cloudButton: some View {
+        if let cloud {
+            Button {
+                if cloud == .offline {
+                    model.errorMessage = loc("Server nicht erreichbar – Änderungen werden später abgeglichen")
+                }
+                Task { try? await model.refresh() }
+            } label: {
+                Image(cloud.image)
+                    .renderingMode(.template)
+                    .resizable()
+                    .frame(width: 22, height: 22)
+                    .foregroundStyle(cloud.color)
+                    .frame(width: 36, height: 36)
+                    // Card-colored, so green also reads on the navy header.
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Palette.line))
+            }
+            .accessibilityLabel(cloud.label)
         }
     }
 
@@ -95,7 +206,7 @@ struct GoodsListView: View {
             HStack(spacing: 8) {
                 Image(systemName: "wifi.slash")
                 Text(message)
-                    .font(.footnote)
+                    .font(.sans(.footnote))
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
@@ -139,14 +250,13 @@ struct GoodsListView: View {
         } label: {
             // Same as the Android app: cart, name of the current list, arrow.
             HStack(spacing: 6) {
-                Text("🛒")
                 Text(model.listName)
-                    .font(.headline)
+                    .font(.serif(24))
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
                     .font(.caption.weight(.bold))
             }
-            .foregroundStyle(.primary)
+            .foregroundStyle(Palette.onHeader)
         }
         .accessibilityLabel("Listen")
     }
@@ -158,8 +268,9 @@ struct GoodsListView: View {
         content()
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .opacity(dimmed ? 0.6 : 1)
+            .background(dimmed ? Palette.soft : Palette.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Palette.line))
+            .opacity(dimmed ? 0.7 : 1)
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
@@ -168,18 +279,11 @@ struct GoodsListView: View {
     private var addButton: some View {
         Button { sheet = .add } label: {
             Label("Hinzufügen", systemImage: "plus")
-                .font(.headline)
-                .foregroundStyle(Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
-                    ? UIColor(red: 0.80, green: 0.95, blue: 0.86, alpha: 1)
-                    : UIColor(red: 0.05, green: 0.27, blue: 0.17, alpha: 1) }))
+                .font(.sans(.headline, .semibold))
+                .foregroundStyle(Palette.onAccent)
                 .padding(.horizontal, 22)
                 .padding(.vertical, 16)
-                .background(
-                    Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
-                        ? UIColor(red: 0.16, green: 0.30, blue: 0.22, alpha: 1)
-                        : UIColor(red: 0.86, green: 0.94, blue: 0.89, alpha: 1) }),
-                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-                )
+                .background(Palette.accent, in: Capsule())
                 .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
         }
         .padding(.trailing, 16)
@@ -194,7 +298,7 @@ struct GoodsListView: View {
                     row(item, handle: true)
                 }
                 Text("Tippen zum Abhaken · ✎ bearbeiten · ≡ ziehen zum Sortieren")
-                    .font(.caption)
+                    .font(.sans(.caption))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
@@ -221,7 +325,8 @@ struct GoodsListView: View {
                     Button("Alle entfernen") {
                         Task { await model.clearDone() }
                     }
-                    .font(.subheadline.weight(.semibold))
+                    .font(.sans(.subheadline, .semibold))
+                    .foregroundStyle(Palette.accentText)
                     .textCase(nil)
                 }
             }
@@ -371,8 +476,8 @@ struct GoodsListView: View {
 
 extension Text {
     func sectionTitle() -> some View {
-        self.font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
+        self.font(.serif(18, relativeTo: .headline))
+            .foregroundStyle(Palette.ink)
             .textCase(nil)
     }
 }
@@ -393,23 +498,24 @@ struct ItemRow: View {
                 badge
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.text)
-                        .foregroundStyle(item.done ? .secondary : .primary)
+                        .font(.sans(.body, .semibold))
+                        .foregroundStyle(item.done ? Palette.muted : Palette.ink)
                         .strikethrough(item.done)
                     if let author = item.author, !author.isEmpty {
                         Text("Hinzugefügt von \(author)")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                            .font(.sans(.caption))
+                            .foregroundStyle(Palette.muted)
                     }
                 }
                 Spacer(minLength: 0)
                 if let amount = item.amount {
                     Text(amount)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(item.done ? Color.secondary : Color.green)
+                        .font(.sans(.subheadline, .semibold))
+                        .foregroundStyle(item.done ? Palette.muted : Palette.accentText)
                         .lineLimit(1)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 10)
                         .padding(.vertical, 3)
-                        .background(.thinMaterial, in: Capsule())
+                        .overlay(Capsule().stroke(item.done ? Palette.line : Palette.accent))
                 }
             }
             .contentShape(Rectangle())
@@ -454,15 +560,15 @@ struct ItemRow: View {
         } else if item.done {
             Image(systemName: "checkmark")
                 .font(.headline)
-                .foregroundStyle(.white)
+                .foregroundStyle(Palette.onButton)
                 .frame(width: 44, height: 44)
-                .background(brandGreen, in: Circle())
+                .background(Palette.button, in: Circle())
         } else {
             // No emoji known: first letter, so the column stays aligned.
             Text(item.emoji.flatMap { $0.isEmpty ? nil : $0 } ?? String(item.text.prefix(1)).uppercased())
                 .font(.title3)
                 .frame(width: 44, height: 44)
-                .background(brandGreen.opacity(0.14), in: Circle())
+                .background(Palette.soft, in: Circle())
         }
     }
 }
@@ -542,7 +648,7 @@ struct AddItemSheet: View {
                             text = Suggestions.apply(word.word, to: text)
                         } label: {
                             Text(((word.emoji ?? "") + " " + word.word).trimmed)
-                                .font(.subheadline)
+                                .font(.sans(.subheadline))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .background(.thinMaterial, in: Capsule())
@@ -633,7 +739,7 @@ struct AmountSection: View {
                     ForEach(Amount.units, id: \.self) { unit in
                         Button { amount = Amount.withUnit(amount, unit) } label: {
                             Text(unit)
-                                .font(.subheadline)
+                                .font(.sans(.subheadline))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
                                 .background(.thinMaterial, in: Capsule())

@@ -10,6 +10,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -190,6 +191,7 @@ internal fun ItemRow(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = container),
         elevation = CardDefaults.cardElevation(defaultElevation = elevation),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         ListItem(
             // Tap = check off / back on, pencil = edit, handle = reorder.
@@ -258,16 +260,18 @@ internal fun ItemRow(
 /** The amount on the right of a row, like a small tag. */
 @Composable
 private fun AmountLabel(amount: String) {
+    val palette = LocalPalette.current
     Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = CircleShape,
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, palette.accent),
         modifier = Modifier.widthIn(max = 110.dp),
     ) {
         Text(
             amount,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
+            color = palette.accentText,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),

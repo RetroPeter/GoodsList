@@ -29,6 +29,11 @@
 		A00000000000000000000051 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000051 /* Assets.xcassets */; };
 		A00000000000000000000075 /* words.json in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000075 /* words.json */; };
 		A00000000000000000000076 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000076 /* PrivacyInfo.xcprivacy */; };
+		A00000000000000000000077 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000077 /* Theme.swift */; };
+		A00000000000000000000078 /* Fraunces-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000078 /* Fraunces-SemiBold.ttf */; };
+		A00000000000000000000079 /* InstrumentSans-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000079 /* InstrumentSans-Regular.ttf */; };
+		A00000000000000000000080 /* InstrumentSans-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000080 /* InstrumentSans-Medium.ttf */; };
+		A00000000000000000000081 /* InstrumentSans-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000081 /* InstrumentSans-SemiBold.ttf */; };
 		A00000000000000000000061 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000010 /* Localizable.strings */; };
 		A00000000000000000000062 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000011 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
@@ -58,6 +63,11 @@
 		B00000000000000000000051 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B00000000000000000000075 /* words.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = words.json; sourceTree = "<group>"; };
 		B00000000000000000000076 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		B00000000000000000000077 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		B00000000000000000000078 /* Fraunces-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Fonts/Fraunces-SemiBold.ttf; sourceTree = "<group>"; };
+		B00000000000000000000079 /* InstrumentSans-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Fonts/InstrumentSans-Regular.ttf; sourceTree = "<group>"; };
+		B00000000000000000000080 /* InstrumentSans-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Fonts/InstrumentSans-Medium.ttf; sourceTree = "<group>"; };
+		B00000000000000000000081 /* InstrumentSans-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Fonts/InstrumentSans-SemiBold.ttf; sourceTree = "<group>"; };
 		B00000000000000000000052 /* GoodsList.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GoodsList.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B00000000000000000000061 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		B00000000000000000000062 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -104,6 +114,11 @@
 				B00000000000000000000051 /* Assets.xcassets */,
 				B00000000000000000000075 /* words.json */,
 				B00000000000000000000076 /* PrivacyInfo.xcprivacy */,
+				B00000000000000000000077 /* Theme.swift */,
+				B00000000000000000000078 /* Fraunces-SemiBold.ttf */,
+				B00000000000000000000079 /* InstrumentSans-Regular.ttf */,
+				B00000000000000000000080 /* InstrumentSans-Medium.ttf */,
+				B00000000000000000000081 /* InstrumentSans-SemiBold.ttf */,
 				B00000000000000000000050 /* Info.plist */,
 			);
 		};
@@ -180,6 +195,7 @@
 				A00000000000000000000072,
 				A00000000000000000000073,
 				A00000000000000000000074,
+				A00000000000000000000077,
 				A00000000000000000000012,
 				A00000000000000000000013,
 			);
@@ -225,6 +241,10 @@
 				A00000000000000000000051,
 				A00000000000000000000075,
 				A00000000000000000000076,
+				A00000000000000000000078,
+				A00000000000000000000079,
+				A00000000000000000000080,
+				A00000000000000000000081,
 				A00000000000000000000061,
 				A00000000000000000000062,
 			);
@@ -247,7 +267,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = GoodsList/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.retropeter.goodslist;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -265,7 +285,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = GoodsList/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.retropeter.goodslist;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

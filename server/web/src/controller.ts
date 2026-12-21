@@ -8,6 +8,7 @@ import type {
   Item,
   LibraryPhoto,
   Language,
+  Appearance,
   BundleList,
   Membership,
 } from "./model";
@@ -122,6 +123,11 @@ export class Controller {
       author: author.trim().slice(0, 40),
       language,
     };
+    this.save();
+  }
+  /** Language and light/dark look, changeable before a name is set. */
+  look(change: { language?: Language; appearance?: Appearance }) {
+    this.prefs = { ...this.prefs, ...change };
     this.save();
   }
   acknowledgePrivacy() {
@@ -300,7 +306,15 @@ export class Controller {
     const read = ++this.read;
     try {
       const data = await this.client.list(this.signal);
-      if (generation !== this.generation || read !== this.read) return;
+      if (generation !== this.generation) return;
+      // Reads can finish out of order (page load, save, polling): the newest
+      // revision wins, not the last request to start.
+      if (
+        this.data &&
+        (data.revision < this.data.revision ||
+          (read !== this.read && data.revision === this.data.revision))
+      )
+        return;
       this.data = data;
       this.error = null;
       this.prefs = {

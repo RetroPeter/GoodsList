@@ -1,5 +1,6 @@
 package com.retropeter.goodslist
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,8 +11,15 @@ import com.retropeter.goodslist.ui.GoodsListApp
 
 class MainActivity : ComponentActivity() {
 
+    private val look by lazy { Look(applicationContext) }
+
     private val vm: GoodsListViewModel by viewModels {
         GoodsListViewModelFactory(SettingsStore(applicationContext), FileOfflineStore.create(applicationContext))
+    }
+
+    // The language chosen in the app, not only the phone's.
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(Look(newBase).wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,7 +34,10 @@ class MainActivity : ComponentActivity() {
             handleLink(intent)
         }
         setContent {
-            GoodsListApp(vm)
+            GoodsListApp(vm, look, onLanguage = { language ->
+                look.setLanguage(language)
+                recreate()
+            })
         }
     }
 

@@ -3,12 +3,10 @@ import { test, expect } from "@playwright/test";
 async function lists(page: any) {
   await page.goto("/");
   await page.getByLabel("Dein Name").fill("Alex");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
   await page
     .getByRole("button", { name: "Neue Einkaufsliste", exact: true })
+    .first()
     .click();
   await page.getByLabel("Name der Liste").fill("Food");
   await page
@@ -16,26 +14,28 @@ async function lists(page: any) {
     .getByRole("button", { name: "Speichern", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const source = await page.getByLabel("Liste auswählen").inputValue();
-  await page.getByRole("button", { name: "Neue Liste", exact: true }).click();
+  const current = () =>
+    page.locator(".side-list[aria-current=true]").getAttribute("data-code");
+  const source = await current();
+  await page
+    .getByRole("button", { name: "Neue Einkaufsliste", exact: true })
+    .first()
+    .click();
   await page.getByLabel("Name der Liste").fill("Clothes");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Speichern", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const target = await page.getByLabel("Liste auswählen").inputValue();
-  await page.getByLabel("Liste auswählen").selectOption(source);
-  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  const target = await current();
+  await page.locator(`.side-list[data-code="${source}"]`).click();
+  await expect(page.getByRole("heading", { name: "Food" })).toBeVisible();
   await page.getByLabel("Was fehlt?").fill("Milk");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Hinzufügen", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Bearbeiten Milk" }),
   ).toBeVisible();
-  return { source, target };
+  return { source: source!, target: target! };
 }
 
 test("edit dropdown moves with text changes and undo restores the original item", async ({
@@ -48,14 +48,18 @@ test("edit dropdown moves with text changes and undo restores the original item"
     .getByRole("dialog")
     .getByLabel("Liste", { exact: true })
     .selectOption(target);
-  await page.getByLabel("Was fehlt?").fill("Shirt");
+  await page.getByRole("dialog").getByLabel("Was fehlt?").fill("Shirt");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Verschieben", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText("Clothes");
-  expect(await page.getByLabel("Liste auswählen").inputValue()).toBe(source);
+  expect(
+    await page
+      .locator(".side-list[aria-current=true]")
+      .getAttribute("data-code"),
+  ).toBe(source);
   const targetData = await (
     await request.get("/list", { headers: { "X-GoodsList-List": target } })
   ).json();
@@ -85,7 +89,7 @@ test("a destination duplicate keeps the editor and source item", async ({
     .getByRole("dialog")
     .getByLabel("Liste", { exact: true })
     .selectOption(target);
-  await page.getByLabel("Was fehlt?").fill("Shirt");
+  await page.getByRole("dialog").getByLabel("Was fehlt?").fill("Shirt");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Verschieben", exact: true })
@@ -93,7 +97,9 @@ test("a destination duplicate keeps the editor and source item", async ({
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
     "bereits",
   );
-  await expect(page.getByLabel("Was fehlt?")).toHaveValue("Shirt");
+  await expect(page.getByRole("dialog").getByLabel("Was fehlt?")).toHaveValue(
+    "Shirt",
+  );
   const original = await (
     await request.get("/list", { headers: { "X-GoodsList-List": source } })
   ).json();

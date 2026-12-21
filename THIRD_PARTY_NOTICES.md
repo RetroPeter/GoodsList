@@ -26,6 +26,21 @@ Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 No third-party libraries. The app uses Apple's system frameworks (SwiftUI,
 Foundation, CryptoKit, Security, Network, PhotosUI, AVFoundation).
 
+## Fonts (Android, iOS, web)
+
+| Component | License |
+|---|---|
+| Fraunces (headings) | SIL Open Font License 1.1 (text in `server/web/public/licenses/fraunces.txt`) |
+| Instrument Sans (text) | SIL Open Font License 1.1 (text in `server/web/public/licenses/instrument-sans.txt`) |
+
+The apps carry the same font files and license texts.
+
+## Icons (Android, iOS, web)
+
+| Component | License |
+|---|---|
+| Material Icons by Google: cloud_done, cloud_sync, cloud_off (connection cloud); on Android also tune, image, share | Apache License 2.0 |
+
 ## Before each release
 
 Check the dependency list again (`./gradlew app:dependencies`) for new

@@ -39,10 +39,13 @@ export interface Membership {
   name: string;
 }
 export type Language = "de" | "en";
+export type Appearance = "system" | "light" | "dark";
+export const APPEARANCES: Appearance[] = ["system", "light", "dark"];
 export interface Preferences {
   version: 1;
   author: string;
   language: Language;
+  appearance: Appearance;
   memberships: Membership[];
   activeCode: string | null;
   recentEmojis: string[];

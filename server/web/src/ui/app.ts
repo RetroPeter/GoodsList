@@ -1,12 +1,26 @@
 import type { Controller } from "../controller";
 import { SessionImages } from "../image-cache";
-import { el, button, text, confirmation, formDialog } from "./dom";
+import {
+  el,
+  button,
+  text,
+  confirmation,
+  formDialog,
+  icon,
+  iconButton,
+  type IconName,
+} from "./dom";
 import { errorText, type Key } from "../i18n";
-import { createList, joinList, settings, itemDialog } from "./dialogs";
+import { createList, joinList } from "./dialogs";
 import { share } from "./sharing";
 import { privacy } from "./privacy";
 import { library } from "./library";
 import { listView } from "./list";
+import { addBar, type AddBar } from "./add-bar";
+import { applyLook } from "./look";
+import { sidebar, menuBar } from "./sidebar";
+import { cloudButton } from "./cloud";
+import { welcomePage } from "./welcome";
 export function mountApp(root: HTMLElement, c: Controller) {
   let images = new SessionImages(c.client),
     generation = c.session,
@@ -16,53 +30,21 @@ export function mountApp(root: HTMLElement, c: Controller) {
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
   const TOAST_MS = 4000;
   let update: (() => void) | null = null;
-  function draw() {
-    if (dragging) return;
-    if (generation !== c.session) {
-      images.dispose();
-      images = new SessionImages(c.client);
-      generation = c.session;
-    }
-    document.documentElement.lang = c.prefs.language;
-    // Browser tab and history show the name in the chosen language.
-    document.title = text(c, "appName");
-    const logo = el("img", "logo");
-    logo.src = new URL("logo.svg", c.base).href;
-    logo.alt = "";
-    const brand = el("a", "brand", logo, el("span", "", text(c, "appName")));
-    brand.href = c.base.href;
-    brand.addEventListener("click", (e) => e.preventDefault());
-    const header = el("header", "app-header", brand);
-    const shell = el("div", "app-shell", header);
-    const toolbar = el("nav", "toolbar");
-    toolbar.setAttribute("aria-label", text(c, "more"));
-    if (c.prefs.memberships.length) {
-      const select = el("select", "list-select");
-      select.setAttribute("aria-label", text(c, "selectList"));
-      for (const m of c.prefs.memberships) {
-        const o = el("option", "", m.name);
-        o.value = m.code;
-        select.append(o);
-      }
-      select.value = c.prefs.activeCode ?? "";
-      select.addEventListener("change", () => void c.activate(select.value));
-      toolbar.append(
-        select,
-        button("+", () => createList(c), "icon"),
-      );
-      toolbar.lastElementChild!.setAttribute("aria-label", text(c, "new"));
-      toolbar.append(
-        button(text(c, "join"), () => joinList(c), "button subtle"),
-      );
-    }
-    toolbar.append(
-      button(text(c, "settings"), () => settings(c), "button subtle"),
-    );
-    header.append(toolbar);
+  // Built once and moved into each redraw, so typing is never interrupted.
+  let welcome: { node: HTMLElement; language: string } | null = null;
+  let bar: (AddBar & { language: string }) | null = null;
+  // Narrow windows: the lists sit in a menu under the list name.
+  let menuOpen = false;
+  const closeMenu = () => {
+    menuOpen = false;
+    draw();
+  };
+  function banners(): HTMLElement[] {
+    const out: HTMLElement[] = [];
     if (c.storageFailed)
-      shell.append(el("p", "banner warning", text(c, "storageFailed")));
+      out.push(el("p", "banner warning", text(c, "storageFailed")));
     if (!navigator.onLine)
-      shell.append(el("p", "banner warning", text(c, "offline")));
+      out.push(el("p", "banner warning", text(c, "offline")));
     if (c.error) {
       const error = el(
         "div",
@@ -71,10 +53,10 @@ export function mountApp(root: HTMLElement, c: Controller) {
         button(text(c, "retry"), () => c.retry(), "button subtle"),
       );
       error.setAttribute("role", "alert");
-      shell.append(error);
+      out.push(error);
     }
     if (update)
-      shell.append(
+      out.push(
         el(
           "div",
           "banner",
@@ -92,127 +74,166 @@ export function mountApp(root: HTMLElement, c: Controller) {
           ),
         ),
       );
-    if (!c.prefs.author) {
-      shell.append(
-        el(
-          "main",
-          "welcome",
-          el("h1", "", text(c, "appName")),
-          el("p", "", text(c, "welcome")),
-          button(
-            text(c, "continue"),
-            () => settings(c, true),
-            "button primary",
+    return out;
+  }
+  function moreMenu(): HTMLElement {
+    const more = el("details", "more-menu");
+    const summary = el("summary", "button outline icon-only");
+    summary.append(icon("more"));
+    summary.setAttribute("aria-label", text(c, "more"));
+    summary.title = text(c, "more");
+    more.append(summary);
+    const menu = el("div", "menu-panel");
+    const choices: [Key, () => unknown][] = [
+      ["code", () => share(c, "code")],
+      [
+        "rename",
+        () =>
+          formDialog(
+            c,
+            text(c, "rename"),
+            text(c, "listName"),
+            c.data?.name ?? "",
+            (name) => c.rename(name),
+            60,
           ),
+      ],
+      [
+        "leave",
+        () =>
+          confirmation(c, text(c, "leave"), text(c, "leaveBody"), () =>
+            c.leave(),
+          ),
+      ],
+      [
+        "deleteList",
+        () =>
+          confirmation(
+            c,
+            text(c, "deleteList"),
+            text(c, "deleteListBody").replace("{name}", c.data?.name ?? ""),
+            () => c.deleteList(),
+          ),
+      ],
+    ];
+    for (const [key, fn] of choices)
+      menu.append(
+        button(
+          text(c, key),
+          () => {
+            more.open = false;
+            fn();
+          },
+          "button subtle",
         ),
       );
-    } else if (!c.prefs.activeCode) {
-      shell.append(
+    more.append(menu);
+    return more;
+  }
+  function listPage(main: HTMLElement) {
+    const name =
+      c.data?.name ??
+      c.prefs.memberships.find((x) => x.code === c.prefs.activeCode)?.name ??
+      text(c, "appName");
+    const title = el("div", "list-title", el("h1", "", name));
+    if (c.data) {
+      const open = c.data.items.filter((i) => !i.done).length;
+      title.append(
+        el(
+          "p",
+          "list-counts",
+          text(c, "counts")
+            .replace("{open}", String(open))
+            .replace("{done}", String(c.data.items.length - open)),
+        ),
+      );
+    }
+    const actions = el("div", "list-actions");
+    for (const [key, label, name, fn] of [
+      ["share", "share", "share", () => share(c)],
+      ["photosShort", "library", "photo", () => library(c, images)],
+    ] as [Key, Key, IconName, () => unknown][]) {
+      const b = button("", fn, "button outline");
+      b.append(icon(name, 16), el("span", "", text(c, key)));
+      // The button reads "Fotos", screen readers hear "Gemerkte Fotos".
+      if (label !== key) b.setAttribute("aria-label", text(c, label));
+      actions.append(b);
+    }
+    actions.append(cloudButton(c, "wide-only"), moreMenu());
+    if (!bar || bar.language !== c.prefs.language)
+      bar = { ...addBar(c, () => images), language: c.prefs.language };
+    bar.update();
+    main.append(
+      el("div", "list-heading", title, actions),
+      bar.node,
+      listView(c, images, (active) => {
+        dragging = active;
+      }),
+    );
+  }
+  function draw() {
+    if (dragging) return;
+    // Building the page moves the bar out of the document, which drops the
+    // focus: remember it before anything moves and put it back at the end.
+    const focused =
+      bar && bar.node.contains(document.activeElement)
+        ? (document.activeElement as HTMLElement)
+        : null;
+    if (generation !== c.session) {
+      images.dispose();
+      images = new SessionImages(c.client);
+      generation = c.session;
+    }
+    applyLook(c);
+    // Browser tab and history show the name in the chosen language.
+    document.title = text(c, "appName");
+    if (!c.prefs.author) {
+      if (!welcome || welcome.language !== c.prefs.language) {
+        welcome = {
+          node: welcomePage(c, () => {
+            welcome = null;
+            draw();
+            handleHash();
+          }),
+          language: c.prefs.language,
+        };
+        root.replaceChildren(
+          el("div", "welcome-shell", ...banners(), welcome.node),
+        );
+      }
+      return;
+    }
+    welcome = null;
+    const main = el("div", "app-main", ...banners());
+    if (!c.prefs.activeCode)
+      main.append(
         el(
           "main",
-          "welcome",
+          "empty-start",
           el("h1", "", text(c, "welcome")),
           el("p", "muted", text(c, "noLists")),
-          button(text(c, "newList"), () => createList(c), "button primary"),
-          button(text(c, "join"), () => joinList(c), "button subtle"),
-        ),
-      );
-    } else {
-      const heading = el(
-        "div",
-        "list-heading",
-        el(
-          "h1",
-          "",
-          c.data?.name ??
-            c.prefs.memberships.find((x) => x.code === c.prefs.activeCode)
-              ?.name ??
-            text(c, "appName"),
-        ),
-      );
-      const actions = el("div", "row wrap");
-      for (const [key, fn] of [
-        ["share", () => share(c)],
-        ["library", () => library(c, images)],
-        ["refresh", () => c.retry()],
-      ] as [Key, () => unknown][])
-        actions.append(button(text(c, key), fn, "button subtle"));
-      const more = el("details", "more-menu");
-      const summary = el("summary", "button subtle", "⋯");
-      summary.setAttribute("aria-label", text(c, "more"));
-      more.append(summary);
-      const menu = el("div", "menu-panel");
-      const choices: [Key, () => unknown][] = [
-        ["code", () => share(c, "code")],
-        [
-          "rename",
-          () =>
-            formDialog(
-              c,
-              text(c, "rename"),
-              text(c, "listName"),
-              c.data?.name ?? "",
-              (name) => c.rename(name),
-              60,
-            ),
-        ],
-        [
-          "leave",
-          () =>
-            confirmation(c, text(c, "leave"), text(c, "leaveBody"), () =>
-              c.leave(),
-            ),
-        ],
-        [
-          "deleteList",
-          () =>
-            confirmation(
-              c,
-              text(c, "deleteList"),
-              text(c, "deleteListBody").replace("{name}", c.data?.name ?? ""),
-              () => c.deleteList(),
-            ),
-        ],
-        ["privacy", () => privacy(c)],
-      ];
-      for (const [key, fn] of choices)
-        menu.append(
-          button(
-            text(c, key),
-            () => {
-              more.open = false;
-              fn();
-            },
-            "button subtle",
+          el(
+            "div",
+            "row wrap center",
+            button(text(c, "newList"), () => createList(c), "button primary"),
+            button(text(c, "join"), () => joinList(c), "button outline"),
           ),
-        );
-      more.append(menu);
-      actions.append(more);
-      heading.append(actions);
-      shell.append(
-        heading,
-        listView(c, images, (active) => {
-          dragging = active;
-        }),
+        ),
       );
-      const add = button(
-        "+ " + text(c, "add"),
-        () => itemDialog(c, images),
-        "button primary add-fab",
-      );
-      add.setAttribute("aria-label", text(c, "add"));
-      add.disabled = c.busy || !c.data || !navigator.onLine;
-      shell.append(add);
-    }
-    const footer = el("footer", "app-footer");
-    if (c.info?.privacy)
-      footer.append(
-        button(text(c, "privacy"), () => privacy(c), "text-button"),
-      );
+    else listPage(main);
     const source = el("a", "", text(c, "source"));
     source.href = "https://github.com/RetroPeter/GoodsList";
-    footer.append(source);
-    shell.append(footer);
+    main.append(el("footer", "app-footer", source));
+    const shell = el(
+      "div",
+      "app-shell",
+      menuBar(c, menuOpen, () => {
+        menuOpen = !menuOpen;
+        draw();
+      }),
+      sidebar(c, menuOpen, closeMenu),
+      main,
+    );
     if (c.message) {
       const toast = el(
         "div",
@@ -238,15 +259,11 @@ export function mountApp(root: HTMLElement, c: Controller) {
           button(text(c, "undo"), () => c.undo?.(), "button subtle"),
         );
       toast.append(
-        button(
-          "×",
-          () => {
-            c.message = "";
-            c.undo = null;
-            c.emit();
-          },
-          "icon",
-        ),
+        iconButton("close", text(c, "close"), () => {
+          c.message = "";
+          c.undo = null;
+          c.emit();
+        }),
       );
       shell.append(toast);
     } else if (toastTimer !== null) {
@@ -254,10 +271,10 @@ export function mountApp(root: HTMLElement, c: Controller) {
       toastTimer = null;
     }
     root.replaceChildren(shell);
+    focused?.focus({ preventScroll: true });
     if (
       c.needsPrivacy &&
       !privacyShown &&
-      c.prefs.author &&
       !document.querySelector("dialog[open]")
     ) {
       privacyShown = true;
@@ -265,11 +282,11 @@ export function mountApp(root: HTMLElement, c: Controller) {
     }
   }
   const unsub = c.subscribe(draw);
+  const scheme = matchMedia("(prefers-color-scheme: dark)");
+  const schemeChanged = () => applyLook(c);
+  scheme.addEventListener("change", schemeChanged);
   let handledHash = "";
-  const initial = () => {
-    if (!c.prefs.author) settings(c, true, handleHash);
-    else handleHash();
-  };
+  const initial = () => handleHash();
   function handleHash() {
     if (
       !c.prefs.author ||
@@ -298,6 +315,15 @@ export function mountApp(root: HTMLElement, c: Controller) {
   };
   const offline = () => draw();
   const hash = () => handleHash();
+  const escape = (e: KeyboardEvent) => {
+    if (
+      e.key === "Escape" &&
+      menuOpen &&
+      !document.querySelector("dialog[open]")
+    )
+      closeMenu();
+  };
+  document.addEventListener("keydown", escape);
   window.addEventListener("online", online);
   window.addEventListener("offline", offline);
   window.addEventListener("hashchange", hash);
@@ -335,6 +361,8 @@ export function mountApp(root: HTMLElement, c: Controller) {
       window.removeEventListener("online", online);
       window.removeEventListener("offline", offline);
       window.removeEventListener("hashchange", hash);
+      scheme.removeEventListener("change", schemeChanged);
+      document.removeEventListener("keydown", escape);
     },
   };
 }

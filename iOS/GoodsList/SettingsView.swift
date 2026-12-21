@@ -73,6 +73,7 @@ struct SettingsView: View {
             Form {
                 profileSection
                 gesturesSection
+                lookSection
                 listsSection
                 serverSection
                 aboutSection
@@ -122,6 +123,14 @@ struct SettingsView: View {
             Toggle("Wischgesten", isOn: $swipeGestures)
         } footer: {
             Text("Nach links wischen löscht einen Artikel, nach rechts wischen bearbeitet ihn.")
+        }
+    }
+
+    private var lookSection: some View {
+        Section("Darstellung und Sprache") {
+            LookControls()
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
         }
     }
 
@@ -204,7 +213,7 @@ struct SettingsView: View {
             LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
             Link("GitHub", destination: URL(string: "https://github.com/RetroPeter/GoodsList")!)
             Text("Kostenlos · Open Source (AGPL v3) · Keine Werbung")
-                .font(.footnote)
+                .font(.sans(.footnote))
                 .foregroundStyle(.secondary)
         }
     }

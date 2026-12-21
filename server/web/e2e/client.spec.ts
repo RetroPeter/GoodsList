@@ -6,26 +6,23 @@ async function setup(page: any) {
   });
   await page.goto("/");
   await page.getByLabel("Dein Name").fill("Anna");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
   await page
     .getByRole("button", { name: "Neue Einkaufsliste", exact: true })
+    .first()
     .click();
   await page.getByLabel("Name der Liste").fill("Familie");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  // Closing the dialog hands the focus back: type only after it is gone.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Hinzufügen", exact: true }),
-  ).toBeVisible();
+  ).toBeEnabled();
 }
 async function add(page: any, text: string) {
-  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await page.getByLabel("Was fehlt?").fill(text);
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Hinzufügen", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await expect(page.getByLabel("Was fehlt?")).toHaveValue("");
 }
 test("shopping workflow, persistence and safe rendering", async ({ page }) => {
   await setup(page);
@@ -37,7 +34,10 @@ test("shopping workflow, persistence and safe rendering", async ({ page }) => {
   await page.getByRole("checkbox", { name: "Tomaten" }).check();
   await expect(page.getByText("Erledigt (1)")).toBeVisible();
   await page.getByRole("button", { name: "Bearbeiten Milch" }).click();
-  await page.getByLabel("Was fehlt?").fill("<img src=x onerror=alert(1)>");
+  await page
+    .getByRole("dialog")
+    .getByLabel("Was fehlt?")
+    .fill("<img src=x onerror=alert(1)>");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Speichern", exact: true })
@@ -63,10 +63,7 @@ test("two sessions sync through the shared link and isolate lists", async ({
   const other = await context.newPage();
   await other.goto(link);
   await other.getByLabel("Dein Name").fill("Ben");
-  await other
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
-    .click();
+  await other.getByRole("button", { name: "Weiter", exact: true }).click();
   await other
     .getByRole("dialog")
     .getByRole("button", { name: "Weiter", exact: true })
@@ -79,7 +76,9 @@ test("uploads a re-encoded photo and manages remembered library", async ({
   page,
 }) => {
   await setup(page);
-  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Foto hinzufügen", exact: true })
+    .click();
   const png = Buffer.from(
     await page.evaluate(() => {
       const canvas = document.createElement("canvas");
@@ -96,7 +95,7 @@ test("uploads a re-encoded photo and manages remembered library", async ({
     .locator("input[type=file]")
     .first()
     .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
-  await page.getByLabel("Was fehlt?").fill("Rezept");
+  await page.getByRole("dialog").getByLabel("Was fehlt?").fill("Rezept");
   await page.getByLabel("Foto merken", { exact: true }).check();
   await page
     .getByRole("dialog")
@@ -120,15 +119,18 @@ test("multiple lists, reorder, remove and undo remain isolated", async ({
     .getByRole("button", { name: "Weitere Optionen", exact: true })
     .count();
   const firstList = await page
-    .getByRole("combobox", { name: "Liste auswählen" })
-    .inputValue();
+    .locator(".side-list[aria-current=true]")
+    .getAttribute("data-code");
   await page
     .getByRole("button", { name: "Entfernen Brot", exact: true })
     .click();
   await expect(page.getByText("Brot", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Rückgängig", exact: true }).click();
   await expect(page.getByText("Brot", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Neue Liste", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Neue Einkaufsliste", exact: true })
+    .first()
+    .click();
   await page.getByLabel("Name der Liste").fill("Urlaub");
   await page
     .getByRole("dialog")
@@ -138,9 +140,7 @@ test("multiple lists, reorder, remove and undo remain isolated", async ({
     page.getByRole("heading", { name: "Urlaub", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("Milch", { exact: true })).toHaveCount(0);
-  await page
-    .getByRole("combobox", { name: "Liste auswählen" })
-    .selectOption(firstList);
+  await page.locator(`.side-list[data-code="${firstList}"]`).click();
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
   await page.reload();
   await expect(
@@ -153,17 +153,11 @@ test("emoji picker, word suggestions and small touch viewport", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await setup(page);
-  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await page.getByLabel("Was fehlt?").fill("käs");
   await expect(
-    page
-      .getByRole("dialog")
-      .getByRole("button", { name: "🧀 Käse", exact: true }),
+    page.getByRole("button", { name: "🧀 Käse", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Emoji", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Emoji", exact: true }).click();
   await page.getByLabel("Emoji suchen").fill("tomate");
   await expect(
     page.getByRole("button", { name: "Tomate", exact: true }),
@@ -176,8 +170,7 @@ test("emoji picker, word suggestions and small touch viewport", async ({
     ),
   ).toBe(true);
   await page.screenshot({
-    path:
-      process.env.WEB_TEST_SCREENSHOT || "/tmp/goodslist-web-mobile.png",
+    path: process.env.WEB_TEST_SCREENSHOT || "/tmp/goodslist-web-mobile.png",
   });
 });
 
@@ -189,12 +182,10 @@ test("serves a prefix-scoped client without external API requests", async ({
   await page.goto("http://127.0.0.1:8088/einkauf");
   await expect(page).toHaveURL("http://127.0.0.1:8088/einkauf/");
   await page.getByLabel("Dein Name").fill("Anna");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
   await page
     .getByRole("button", { name: "Neue Einkaufsliste", exact: true })
+    .first()
     .click();
   await page.getByLabel("Name der Liste").fill("Pfad");
   await page
@@ -214,15 +205,14 @@ test("privacy notice is acknowledged once and reappears after its hash changes",
 }) => {
   await page.goto("http://127.0.0.1:8089/");
   await page.getByLabel("Dein Name").fill("Anna");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Datenschutz" })).toBeVisible();
   await page.getByRole("button", { name: "Verstanden", exact: true }).click();
   await page.reload();
   await expect(
-    page.getByRole("button", { name: "Neue Einkaufsliste", exact: true }),
+    page
+      .getByRole("button", { name: "Neue Einkaufsliste", exact: true })
+      .first(),
   ).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.route("**/info", async (route) => {
@@ -248,12 +238,10 @@ test("PWA caches only public shell and reloads offline under a path prefix", asy
     await navigator.serviceWorker.ready;
   });
   await page.getByLabel("Dein Name").fill("Anna");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Weiter", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
   await page
     .getByRole("button", { name: "Neue Einkaufsliste", exact: true })
+    .first()
     .click();
   await page.getByLabel("Name der Liste").fill("PWA");
   await page
@@ -343,13 +331,15 @@ test("photo preparation applies EXIF orientation and removes source metadata", a
     exif,
     source.subarray(2),
   ]);
-  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Foto hinzufügen", exact: true })
+    .click();
   await page.locator("input[type=file]").first().setInputFiles({
     name: "oriented.jpg",
     mimeType: "image/jpeg",
     buffer: tagged,
   });
-  await page.getByLabel("Was fehlt?").fill("Orientierung");
+  await page.getByRole("dialog").getByLabel("Was fehlt?").fill("Orientierung");
   const upload = page.waitForResponse(
     (r) =>
       r.request().method() === "POST" &&

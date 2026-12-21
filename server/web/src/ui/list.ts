@@ -1,7 +1,7 @@
 import type { Controller } from "../controller";
 import type { Item } from "../model";
 import type { SessionImages } from "../image-cache";
-import { el, button, text, confirmation, trashIcon } from "./dom";
+import { el, button, text, confirmation, iconButton } from "./dom";
 import { itemDialog } from "./dialogs";
 import { viewer } from "./viewer";
 export function listView(
@@ -64,15 +64,22 @@ export function listView(
       card.append(view);
     } else card.append(el("span", "item-emoji", item.emoji || "•"));
     card.append(check, label);
-    const edit = button("✎", () => itemDialog(c, images, item), "icon");
-    edit.setAttribute("aria-label", text(c, "edit") + " " + item.text);
-    const remove = button("", () => c.remove(item), "icon");
-    remove.append(trashIcon());
-    remove.setAttribute("aria-label", text(c, "remove") + " " + item.text);
+    const edit = iconButton("edit", text(c, "edit") + " " + item.text, () =>
+      itemDialog(c, images, item),
+    );
+    const remove = iconButton(
+      "trash",
+      text(c, "remove") + " " + item.text,
+      () => c.remove(item),
+    );
     const actions = el("div", "item-actions", edit, remove);
     if (!item.done) {
-      const handle = button("≡", () => {}, "icon drag-handle");
-      handle.setAttribute("aria-label", text(c, "reorder") + " " + item.text);
+      const handle = iconButton(
+        "grip",
+        text(c, "reorder") + " " + item.text,
+        () => {},
+        "icon drag-handle",
+      );
       handle.disabled = c.busy;
       let dragging = false;
       handle.addEventListener("pointerdown", (e) => {

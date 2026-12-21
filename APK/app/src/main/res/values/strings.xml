@@ -236,4 +236,22 @@ Valid: %3$s – %4$s</string>
     <string name="upload_confirm">Move</string>
     <string name="upload_later">Not now</string>
     <string name="upload_busy">Moving lists …</string>
+
+    <!-- Look, welcome and list header (version 1.5) -->
+    <string name="brand_name" translatable="false">GoodsList</string>
+    <string name="tagline">Shopping list</string>
+    <string name="welcome_intro">The shared shopping list for family or flatmates. Enter your name and your server.</string>
+    <string name="welcome_url_label">Server</string>
+    <string name="welcome_url_hint">Without http(s):// the app tries https first, then http.</string>
+    <string name="welcome_no_server">No server? No problem.</string>
+    <string name="look_system">System</string>
+    <string name="look_light">Light</string>
+    <string name="look_dark">Dark</string>
+    <string name="list_counts">%1$d open · %2$d done</string>
+    <string name="action_photos">Photos</string>
+    <string name="sync_done">Connected</string>
+    <string name="sync_running">Syncing</string>
+    <string name="sync_offline">Server not reachable</string>
+    <string name="sync_error">Error</string>
+    <string name="sync_offline_message">Server not reachable – changes will be synced later</string>
 </resources>

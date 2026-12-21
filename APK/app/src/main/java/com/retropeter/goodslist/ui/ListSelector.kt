@@ -4,7 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -16,7 +17,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.retropeter.goodslist.*
@@ -29,6 +29,7 @@ internal fun needsServerSubtitle(list: FollowedList, lists: List<FollowedList>):
 @Composable
 internal fun ListSelector(
     state: UiState,
+    color: Color,
     onSelect: (ListIdentity) -> Unit,
     onCreate: () -> Unit,
     onJoin: () -> Unit,
@@ -45,13 +46,14 @@ internal fun ListSelector(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "🛒 ${state.name}",
+                state.name,
                 modifier = Modifier.weight(1f, fill = false),
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.headlineMedium,
+                color = color,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = color)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             state.followedLists.forEach { list ->

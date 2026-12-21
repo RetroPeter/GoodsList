@@ -19,8 +19,8 @@ await writeFile(
     start_url: "./",
     scope: "./",
     display: "standalone",
-    background_color: "#f3f7f3",
-    theme_color: "#147d47",
+    background_color: "#F8F4EA",
+    theme_color: "#16324F",
     icons: [192, 512].map((size) => ({
       src: `icons/icon-${size}.png`,
       sizes: `${size}x${size}`,

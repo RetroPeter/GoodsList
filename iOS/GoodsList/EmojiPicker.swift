@@ -65,7 +65,7 @@ struct EmojiPickerSheet: View {
                             .foregroundStyle(.secondary)
                     }
                     Text("Du kannst auch das Emoji-Symbol der Tastatur verwenden.")
-                        .font(.footnote)
+                        .font(.sans(.footnote))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }

@@ -85,8 +85,6 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -111,14 +109,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -183,23 +179,25 @@ fun GoodsListScreen(
     state: UiState,
     snackbar: SnackbarHostState,
     onSettings: () -> Unit,
+    onLibrary: () -> Unit,
     onCreateList: () -> Unit,
     onJoinList: () -> Unit,
 ) {
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     // Keyed on the list: an open edit/rename dialog must not carry over to
     // another list after a join or "list gone".
     var editor by remember(state.session) { mutableStateOf<Editor?>(null) }
+    val scope = rememberCoroutineScope()
+    val offlineMessage = stringResource(R.string.sync_offline_message)
 
     Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
-                title = {
+            ListHeader(
+                state = state,
+                selector = { ink ->
                     ListSelector(
                         state = state,
+                        color = ink,
                         onSelect = vm::selectList,
                         onCreate = onCreateList,
                         onJoin = onJoinList,
@@ -208,12 +206,13 @@ fun GoodsListScreen(
                         onUpload = vm::offerUpload,
                     )
                 },
-                actions = {
-                    IconButton(onClick = onSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.action_settings))
-                    }
+                onCloud = { cloud ->
+                    if (cloud == Cloud.OFFLINE) scope.launch { snackbar.showSnackbar(offlineMessage) }
+                    vm.refreshNow()
                 },
-                scrollBehavior = scrollBehavior,
+                onSettings = onSettings,
+                onShare = vm::openShare,
+                onPhotos = onLibrary,
             )
         },
         floatingActionButton = {

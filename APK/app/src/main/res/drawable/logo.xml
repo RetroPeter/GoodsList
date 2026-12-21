@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- In-app logo: rounded parchment square. Generated from the logo source (basket F); edit there, not here. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="512dp" android:height="512dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+    <path android:fillColor="#F1EBDD" android:pathData="M112,0H400A112,112 0 0 1 512,112V400A112,112 0 0 1 400,512H112A112,112 0 0 1 0,400V112A112,112 0 0 1 112,0Z" />
+    <path android:pathData="M203.62,114.54L124.78,217.14M308.38,114.54L387.22,217.14"
+        android:strokeColor="#E07A5F" android:strokeWidth="23.76"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M111.82,217.14L155.02,360.78Q161.5,383.46 185.26,383.46L326.74,383.46Q350.5,383.46 356.98,360.78L400.18,217.14M81.58,217.14L430.42,217.14M135.58,293.82L376.42,293.82M197.9,217.14L213.77,383.46M314.1,217.14L298.23,383.46"
+        android:strokeColor="#16324F" android:strokeWidth="23.76"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

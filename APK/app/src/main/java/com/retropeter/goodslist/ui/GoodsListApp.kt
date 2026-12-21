@@ -5,6 +5,11 @@ package com.retropeter.goodslist.ui
 import android.content.res.Resources
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
+import com.retropeter.goodslist.Language
+import com.retropeter.goodslist.Look
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -167,8 +172,9 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
-fun GoodsListApp(vm: GoodsListViewModel) {
-    GoodsListTheme {
+fun GoodsListApp(vm: GoodsListViewModel, look: Look, onLanguage: (Language) -> Unit) {
+    val dark = isDarkLook(look.appearance)
+    GoodsListTheme(dark) {
         val state by vm.state.collectAsState()
         // LocalResources, not LocalContext: follows configuration changes (locale).
         val res = LocalResources.current
@@ -195,6 +201,21 @@ fun GoodsListApp(vm: GoodsListViewModel) {
             }
         }
 
+        // Light status bar icons on the navy list header and in dark mode.
+        val navyTop = state.screen == Screen.LIST && !showSettings && !showLibrary
+        val window = LocalActivity.current?.window
+        SideEffect {
+            window?.let {
+                WindowCompat.getInsetsController(it, it.decorView).run {
+                    isAppearanceLightStatusBars = !dark && !navyTop
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+        }
+        val lookControls: @Composable () -> Unit = {
+            LookControls(look, onLanguage)
+        }
+
         Box(modifier = Modifier.fillMaxSize()) {
             key(state.session) {
                 when {
@@ -205,6 +226,7 @@ fun GoodsListApp(vm: GoodsListViewModel) {
                         error = state.settingsError,
                         onSave = { name, url -> vm.saveSettings(name, url) },
                         snackbar = snackbar,
+                        lookControls = lookControls,
                     )
                     showSettings -> SettingsScreen(
                         initialName = state.userName,
@@ -215,6 +237,7 @@ fun GoodsListApp(vm: GoodsListViewModel) {
                         onSave = { name, url -> vm.saveSettings(name, url) { showSettings = false } },
                         swipeGestures = state.swipeGestures,
                         onSwipeGestures = vm::setSwipeGestures,
+                        lookControls = lookControls,
                         listName = state.name,
                         listCode = state.code,
                         listLocal = state.isLocal,
@@ -249,6 +272,7 @@ fun GoodsListApp(vm: GoodsListViewModel) {
                         state = state,
                         snackbar = snackbar,
                         onSettings = { showSettings = true },
+                        onLibrary = { showLibrary = true },
                         onCreateList = { openConnection(ListConnectionMode.CREATE) },
                         onJoinList = { openConnection(ListConnectionMode.JOIN) },
                     )

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher foreground on the parchment background. Generated from the logo source (basket F); edit there, not here. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+    <path android:pathData="M212.84,145.19L147.87,229.75M299.17,145.19L364.13,229.75"
+        android:strokeColor="#E07A5F" android:strokeWidth="19.58"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M137.19,229.75L172.78,348.12Q178.12,366.81 197.7,366.81L314.3,366.81Q333.88,366.81 339.22,348.12L374.81,229.75M112.26,229.75L399.74,229.75M156.76,292.94L355.24,292.94M208.12,229.75L221.2,366.81M303.88,229.75L290.8,366.81"
+        android:strokeColor="#16324F" android:strokeWidth="19.58"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

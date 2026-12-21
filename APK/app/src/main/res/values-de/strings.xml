@@ -236,4 +236,21 @@ Gültig: %3$s – %4$s</string>
     <string name="upload_confirm">Übertragen</string>
     <string name="upload_later">Nicht jetzt</string>
     <string name="upload_busy">Listen werden übertragen …</string>
+
+    <!-- Darstellung, Anmeldung und Listenkopf (Version 1.5) -->
+    <string name="tagline">Einkaufsliste</string>
+    <string name="welcome_intro">Die gemeinsame Einkaufsliste für Familie oder WG. Trag deinen Namen und deinen Server ein.</string>
+    <string name="welcome_url_label">Server</string>
+    <string name="welcome_url_hint">Ohne http(s):// probiert die App zuerst https, dann http.</string>
+    <string name="welcome_no_server">Kein Server? Kein Problem.</string>
+    <string name="look_system">System</string>
+    <string name="look_light">Hell</string>
+    <string name="look_dark">Dunkel</string>
+    <string name="list_counts">%1$d offen · %2$d erledigt</string>
+    <string name="action_photos">Fotos</string>
+    <string name="sync_done">Verbunden</string>
+    <string name="sync_running">Gleicht ab</string>
+    <string name="sync_offline">Server nicht erreichbar</string>
+    <string name="sync_error">Fehler</string>
+    <string name="sync_offline_message">Server nicht erreichbar – Änderungen werden später abgeglichen</string>
 </resources>

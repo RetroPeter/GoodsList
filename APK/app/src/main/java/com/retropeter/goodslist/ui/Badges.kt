@@ -139,6 +139,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
@@ -166,7 +167,7 @@ import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-/** The app logo (res/drawable-nodpi/logo.png), already a rounded square. */
+/** The app logo (res/drawable/logo.xml), already a rounded square. */
 @Composable
 internal fun AppLogo(size: Int) {
     Image(
@@ -174,6 +175,27 @@ internal fun AppLogo(size: Int) {
         contentDescription = null,
         modifier = Modifier.size(size.dp),
     )
+}
+
+/** Logo with the small coral "Shopping list" line over "GoodsList", as on the web sign-in. */
+@Composable
+internal fun StackedLogo() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        AppLogo(size = 88)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            stringResource(R.string.tagline).uppercase(),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 3.sp,
+            color = LocalPalette.current.accentText,
+        )
+        Text(
+            stringResource(R.string.brand_name),
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
 }
 
 @Composable

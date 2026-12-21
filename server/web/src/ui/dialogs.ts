@@ -17,53 +17,36 @@ import {
   confirmation,
 } from "./dom";
 import { emojiButton } from "./emoji-picker";
-export function settings(c: Controller, initial = false, onDone?: () => void) {
+import { lookControls } from "./look";
+export function settings(c: Controller) {
   const d = dialog(c, text(c, "settings"));
-  if (initial) {
-    d.node.querySelector(".close")?.remove();
-    d.node.addEventListener("cancel", (e) => e.preventDefault());
-  }
   const f = el("form");
   const name = field(text(c, "name"), c.prefs.author, 40);
   name.input.required = true;
   name.input.setAttribute("autocomplete", "nickname");
-  const lang = el("select");
-  lang.setAttribute("aria-label", text(c, "language"));
-  for (const [value, label] of [
-    ["de", "Deutsch"],
-    ["en", "English"],
-  ]) {
-    const o = el("option", "", label);
-    o.value = value;
-    lang.append(o);
-  }
-  lang.value = c.prefs.language;
-  const save = el(
-    "button",
-    "button primary",
-    text(c, initial ? "continue" : "save"),
-  );
+  const save = el("button", "button primary", text(c, "save"));
   save.type = "submit";
-  f.append(name.wrap, el("label", "field", text(c, "language"), lang), save);
+  f.append(name.wrap, lookControls(c), el("div", "dialog-actions", save));
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!name.input.value.trim()) return;
-    c.settings(name.input.value, lang.value === "de" ? "de" : "en");
+    c.settings(name.input.value, c.prefs.language);
     d.close();
-    onDone?.();
   });
   d.body.append(f);
-  if (initial && location.hash) {
-    const target = parseJoin(
-      location.href,
-      c.base,
-      safeHttp(c.info?.share_url ?? null),
-    );
-    if (target.kind === "local") d.body.append(appInvitation(c, target.code));
-    if (target.kind === "bundle")
-      d.body.append(appBundleInvitation(c, target.token));
-  }
   name.input.focus();
+}
+/** "Open in the app" link for a list link in the address, or null. */
+export function invitation(c: Controller): HTMLElement | null {
+  if (!location.hash) return null;
+  const target = parseJoin(
+    location.href,
+    c.base,
+    safeHttp(c.info?.share_url ?? null),
+  );
+  if (target.kind === "local") return appInvitation(c, target.code);
+  if (target.kind === "bundle") return appBundleInvitation(c, target.token);
+  return null;
 }
 export function createList(c: Controller) {
   formDialog(

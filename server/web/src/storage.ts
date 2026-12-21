@@ -1,4 +1,4 @@
-import type { Membership, Preferences } from "./model";
+import { APPEARANCES, type Membership, type Preferences } from "./model";
 import { cleanBase, normalizeCode } from "./links";
 export const defaults = (): Preferences => ({
   version: 1,
@@ -8,6 +8,7 @@ export const defaults = (): Preferences => ({
     navigator.language.toLowerCase().startsWith("de")
       ? "de"
       : "en",
+  appearance: "system",
   memberships: [],
   activeCode: null,
   recentEmojis: [],
@@ -56,6 +57,9 @@ export class StorageStore {
         ...fallback,
         author: typeof p.author === "string" ? p.author.slice(0, 40) : "",
         language: p.language === "de" ? "de" : "en",
+        appearance: APPEARANCES.includes(p.appearance)
+          ? p.appearance
+          : "system",
         privacyHash: typeof p.privacyHash === "string" ? p.privacyHash : null,
       } as Preferences;
       for (const m of p.memberships) {

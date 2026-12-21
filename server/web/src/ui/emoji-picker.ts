@@ -1,7 +1,7 @@
 import type { Controller } from "../controller";
 import type { EmojiEntry } from "../model";
 import { searchEmoji, recentEmoji } from "../suggestions";
-import { el, button, dialog, field, text } from "./dom";
+import { el, button, dialog, field, text, icon } from "./dom";
 
 /** One entry of public/emoji/emoji.json (short keys keep the file small). */
 interface EmojiRow {
@@ -15,7 +15,7 @@ interface EmojiRow {
 let catalog: EmojiEntry[] | null = null;
 export function emojiButton(c: Controller, input: HTMLInputElement) {
   const b = button(
-    "☺",
+    "",
     async () => {
       const start = input.selectionStart ?? input.value.length,
         end = input.selectionEnd ?? start;
@@ -110,6 +110,8 @@ export function emojiButton(c: Controller, input: HTMLInputElement) {
     },
     "icon",
   );
+  b.append(icon("emoji"));
   b.setAttribute("aria-label", text(c, "emoji"));
+  b.title = text(c, "emoji");
   return b;
 }

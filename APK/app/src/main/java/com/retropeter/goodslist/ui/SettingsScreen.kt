@@ -72,6 +72,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     swipeGestures: Boolean,
     onSwipeGestures: (Boolean) -> Unit,
+    lookControls: @Composable () -> Unit,
     listName: String,
     listCode: String?,
     /** The open list lives only on this phone: no code, no sharing, no leaving. */
@@ -108,6 +109,7 @@ fun SettingsScreen(
         SwitchRow(R.string.settings_server_title, R.string.settings_server_hint, useServer, { useServer = it }, enabled = !busy)
         if (useServer) ServerField(url, { url = it }, urlValid, onDone = save)
         SwitchRow(R.string.settings_swipe_title, R.string.settings_swipe_hint, swipeGestures, onSwipeGestures)
+        lookControls()
         if (listCode != null) {
             HorizontalDivider()
             if (!listLocal) {
