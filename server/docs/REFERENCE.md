@@ -543,7 +543,7 @@ warning. Without a terminal (scripts, cron) `glist` refuses and prints the
   `ghcr.io/retropeter/goodslist-addon` for a release tag `vX.Y.Z`. `X.Y.Z`
   must match `version` in `homeassistant/config.yaml`.
 - `.github/workflows/android.yml` builds the signed APK for a release tag
-  `vX.Y.Z` into a draft release `android-vX.Y.Z` (see `APK/README.md`).
+  `vX.Y.Z` and attaches it to that release (see `APK/README.md`).
 
 Release: publish a GitHub release with a new tag `vX.Y.Z` (or
 `git tag v1.0.0 && git push origin v1.0.0`). That one tag builds the server

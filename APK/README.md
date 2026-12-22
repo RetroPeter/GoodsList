@@ -71,7 +71,7 @@ Building it yourself is fully allowed. Please do not publish a modified version 
 
 ## Releases (maintainers)
 
-Publish a release with a tag `vX.Y.Z` (pre-releases: `v1.0.0-alpha.1`); the same tag also builds the server and add-on images. The workflow `.github/workflows/android.yml` then runs the tests, builds a minified release APK, signs it, and attaches `GoodsList-<version>.apk` plus `SHA256SUMS` to a **draft** GitHub release `android-vX.Y.Z` (visible to maintainers only). Upload the APK or bundle to the Play Console from there; the store version is sold, so the release is not public.
+Publish a release with a tag `vX.Y.Z` (pre-releases: `v1.0.0-alpha.1`); the same tag also builds the server and add-on images. The workflow `.github/workflows/android.yml` then runs the tests, builds a minified release APK, signs it, and attaches `GoodsList-<version>.apk` plus `SHA256SUMS` to the public GitHub release of that tag.
 
 ```bash
 git tag v1.0.0 && git push origin v1.0.0

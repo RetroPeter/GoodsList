@@ -2,10 +2,8 @@ name: Android
 
 # Push / PR touching APK/ -> lint, unit tests, debug build
 # Manual run              -> lint, unit tests, debug build
-# Release tag vX.Y.Z      -> signed release APK in a DRAFT GitHub release
-# "android-vX.Y.Z" (visible to maintainers only: the store version is sold,
-# upload it to the Play Console from there). Needs the signing secrets, see
-# APK/README.md.
+# Release tag vX.Y.Z      -> signed release APK plus SHA256SUMS attached to the
+# public GitHub release of that tag. Needs the signing secrets, see APK/README.md.
 
 on:
   push:
@@ -87,9 +85,14 @@ jobs:
           APK="GoodsList-${{ steps.version.outputs.VERSION }}.apk"
           sh ci/sign-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk "dist/$APK"
           (cd dist && sha256sum "$APK" > SHA256SUMS)
-      - name: Publish GitHub release
+      - name: Attach to the GitHub release
         run: |
-          TAG="android-${GITHUB_REF_NAME}"
-          FLAGS=""
-          [ "${{ steps.version.outputs.PRERELEASE }}" = "true" ] && FLAGS="--prerelease"
-          gh release create "$TAG" dist/* $FLAGS --draft --target "$GITHUB_SHA" --title "GoodsList for Android ${{ steps.version.outputs.VERSION }}" --generate-notes
+          TAG="${GITHUB_REF_NAME}"
+          # The release usually exists already: publishing it created the tag.
+          # A tag pushed on its own gets its release here.
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            FLAGS=""
+            [ "${{ steps.version.outputs.PRERELEASE }}" = "true" ] && FLAGS="--prerelease"
+            gh release create "$TAG" $FLAGS --verify-tag --title "GoodsList ${{ steps.version.outputs.VERSION }}" --generate-notes
+          fi
+          gh release upload "$TAG" dist/* --clobber
