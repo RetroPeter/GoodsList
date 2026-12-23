@@ -171,7 +171,9 @@ struct GoodsListView: View {
         if let cloud {
             Button {
                 if cloud == .offline {
-                    model.errorMessage = loc("Server nicht erreichbar – Änderungen werden später abgeglichen")
+                    model.errorMessage = model.isWrongServer
+                        ? loc("Dies ist kein GoodsList Server.")
+                        : loc("Server nicht erreichbar – Änderungen werden später abgeglichen")
                 }
                 Task { try? await model.refresh() }
             } label: {
@@ -195,7 +197,9 @@ struct GoodsListView: View {
     @ViewBuilder private var offlineBanner: some View {
         if model.isOffline {
             let count = model.pendingCount
-            let message: String = count == 0
+            let message: String = model.isWrongServer
+                ? loc("Dies ist kein GoodsList Server.")
+                : count == 0
                 ? loc("Offline – Änderungen werden synchronisiert, sobald du verbunden bist.")
                 : count == 1
                     ? loc("Offline – 1 Änderung wird synchronisiert, sobald du verbunden bist.")

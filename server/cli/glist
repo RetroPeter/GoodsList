@@ -53,7 +53,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.5.5"
+VERSION = "1.5.6"
 LIST_HEADER = "X-GoodsList-List"
 TIMEOUT = 15
 # The server holds /events up to GOODSLIST_LONG_POLL_SECONDS (25 s by
@@ -67,6 +67,10 @@ MAX_IMAGE_BYTES = 10 * 1024 * 1024
 
 class CliError(Exception):
     pass
+
+
+class NotGoodsList(CliError):
+    """Another service answers at the address: nothing was sent there."""
 
 
 NO_SERVER = "no server configured: use --url URL, GLIST_URL or glist config --url URL"
@@ -284,11 +288,52 @@ class Client:
     def __init__(self, url: str, code: str | None = None):
         self.base = url.rstrip("/")
         self.code = code or None
+        self.identified = False
+
+    def info(self) -> dict:
+        """GET /info, sent without the list code. Raises NotGoodsList for
+        every answer that is not a GoodsList server's."""
+        req = urllib.request.Request(
+            self.base + "/info",
+            headers={"User-Agent": f"glist/{VERSION}", "Accept": "application/json"},
+        )
+        try:
+            info = json.loads(self._open(req, TIMEOUT))
+        except urllib.error.HTTPError as e:
+            # A busy server or a proxy without its server says nothing about who it is.
+            if e.code in (408, 429) or e.code >= 500:
+                raise CliError(f"{req.full_url}: {http_error_message(e)}") from None
+            info = None
+        except ValueError:
+            info = None
+        if not is_goodslist(info):
+            raise NotGoodsList(f"This is not a GoodsList server: {self.base}")
+        self.identified = True
+        return info
+
+    def _open(self, req: urllib.request.Request, timeout: float) -> bytes:
+        """The answer's body; HTTP errors pass through. After a lost
+        connection the server has to identify itself again."""
+        try:
+            with open_url(req, timeout) as resp:
+                return resp.read()
+        except urllib.error.HTTPError:
+            raise
+        except urllib.error.URLError as e:
+            problem = f"cannot reach {self.base}: {e.reason}"
+        except TimeoutError:
+            problem = f"timeout talking to {self.base}"
+        except OSError as e:  # e.g. the connection dropped (http to an https port)
+            problem = f"cannot talk to {self.base}: {e}"
+        self.identified = False
+        raise CliError(problem)
 
     def request(self, method: str, path: str, *, query: dict | None = None,
                 body=None, data: bytes | None = None, content_type: str | None = None,
                 timeout: float = TIMEOUT, raw: bool = False,
                 headers: dict | None = None):
+        if not self.identified:  # before the list code or any text leaves
+            self.info()
         url = self.base + path
         if query:
             url += "?" + urllib.parse.urlencode(
@@ -305,16 +350,9 @@ class Client:
             headers["Content-Type"] = content_type
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
         try:
-            with open_url(req, timeout) as resp:
-                payload = resp.read()
+            payload = self._open(req, timeout)
         except urllib.error.HTTPError as e:
             raise CliError(http_error_message(e)) from None
-        except urllib.error.URLError as e:
-            raise CliError(f"cannot reach {self.base}: {e.reason}") from None
-        except TimeoutError:
-            raise CliError(f"timeout talking to {self.base}") from None
-        except OSError as e:  # e.g. the connection dropped (http to an https port)
-            raise CliError(f"cannot talk to {self.base}: {e}") from None
         if raw:
             return payload
         return json.loads(payload) if payload else None
@@ -353,34 +391,14 @@ def is_api_url(value) -> bool:
     return parts.scheme in ("http", "https") and bool(parts.hostname)
 
 
-def fetch_info(base: str) -> dict | None:
-    """GET <base>/info, or None when there is no usable answer (unreachable,
-    404, not JSON) - the caller then takes <base> itself as the API."""
-    url = base + "/info"
-    req = urllib.request.Request(
-        url, headers={"User-Agent": f"glist/{VERSION}", "Accept": "application/json"}
-    )
-    try:
-        with open_url(req, TIMEOUT) as resp:
-            payload = resp.read()
-    except urllib.error.HTTPError as e:  # before URLError: it is a subclass
-        if e.code != 404:
-            raise CliError(f"{url}: {http_error_message(e)}") from None
-        problem = "HTTP 404"
-    except urllib.error.URLError as e:
-        problem = f"cannot reach it: {e.reason}"
-    except (TimeoutError, OSError) as e:
-        problem = f"cannot reach it: {e}"
-    else:
-        try:
-            info = json.loads(payload)
-        except ValueError:
-            info = None
-        if isinstance(info, dict):
-            return info
-        problem = "no JSON answer"
-    print(f"glist: note: {url}: {problem} - using {base} as the API URL", file=sys.stderr)
-    return None
+def is_goodslist(info) -> bool:
+    """Whether GET /info was answered by a GoodsList server; servers up to
+    1.5.5 send no name and are known by the word list they announce."""
+    if not isinstance(info, dict):
+        return False
+    if info.get("name") is not None:
+        return info["name"] == "GoodsList"
+    return bool(info.get("version") and info.get("words_hash"))
 
 
 def resolve_join(target: str, url: str) -> tuple[str, str]:
@@ -390,7 +408,7 @@ def resolve_join(target: str, url: str) -> tuple[str, str]:
     code in its fragment; the link without the fragment is the share base
     (the query is dropped too - an API URL has none), asked via
     GET <base>/info (a server with a separate share host
-    announces its api_url there); without a usable answer <base> is the API.
+    announces its api_url there); without one <base> is the API.
     """
     code = normalize_code(target)
     if code:
@@ -415,7 +433,7 @@ def resolve_join(target: str, url: str) -> tuple[str, str]:
     if not code:
         raise CliError(f"the link has no valid list code after '#': {target}")
     base = urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, "", "")).rstrip("/")
-    api = (fetch_info(base) or {}).get("api_url")
+    api = Client(base).info().get("api_url")
     if api and not is_api_url(api):
         print(f"glist: note: {base}/info: ignoring api_url {api!r} (not an http(s) URL) "
               f"- using {base} as the API URL", file=sys.stderr)
@@ -809,7 +827,7 @@ def cmd_watch(client: Client, args) -> None:
 def share_link(client: Client) -> str:
     """<share base>/#<code>: the server's share URL if it has one, else
     the API URL. The code sits in the fragment, which browsers never send."""
-    info = client.request("GET", "/info") or {}
+    info = client.info()
     base = (info.get("share_url") or client.base).rstrip("/")
     return f"{base}/#{format_code(normalize_code(client.code) or client.code)}"
 
@@ -879,6 +897,13 @@ def cmd_leave(_client, args) -> None:
 
 
 def cmd_config(_client, args) -> None:
+    if args.set_url:
+        try:
+            Client(args.set_url).info()
+        except NotGoodsList:
+            raise
+        except CliError as e:  # nobody answers right now: may still be right
+            print(f"glist: note: {e}", file=sys.stderr)
     cfg = load_config()
     changed = False
     for key in ("url", "code", "author"):

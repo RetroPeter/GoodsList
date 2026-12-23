@@ -166,6 +166,7 @@
         <item quantity="other">%d Änderungen konnten nicht abgeglichen werden und wurden verworfen</item>
     </plurals>
     <string name="error_unreachable">Server nicht erreichbar</string>
+    <string name="error_not_goodslist">Dies ist kein GoodsList Server.</string>
     <string name="error_invalid_response">Unerwartete Antwort – Server-URL und Reverse-Proxy prüfen</string>
     <string name="error_http">Serverfehler (HTTP %d)</string>
     <string name="error_untrusted_certificate">Zertifikat nicht vertrauenswürdig</string>

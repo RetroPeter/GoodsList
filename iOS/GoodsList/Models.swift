@@ -98,10 +98,18 @@ struct EventsResponse: Decodable {
 }
 
 struct APIInfo: Decodable {
+    /// "GoodsList"; servers up to 1.5.5 do not send it.
+    let name: String?
     let version: String?
     let apiUrl: String?
     let shareUrl: String?
     let wordsHash: String?
+
+    /// Servers without a name are known by the word list only GoodsList announces.
+    var isGoodsList: Bool {
+        if let name { return name == "GoodsList" }
+        return version != nil && wordsHash != nil
+    }
 }
 
 struct Word: Decodable, Hashable, Identifiable {

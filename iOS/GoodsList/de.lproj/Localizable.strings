@@ -105,6 +105,7 @@
 "Komm in meine Einkaufsliste „%@“:\n%@\n\nIn der GoodsList-App öffnen:\n%@" = "Komm in meine Einkaufsliste „%@“:\n%@\n\nIn der GoodsList-App öffnen:\n%@";
 "Komm in meine Einkaufslisten:\n%@\n\nIn der GoodsList-App öffnen:\n%@" = "Komm in meine Einkaufslisten:\n%@\n\nIn der GoodsList-App öffnen:\n%@";
 "Keine Verbindung zum Server. Diese Aktion geht nur online." = "Keine Verbindung zum Server. Diese Aktion geht nur online.";
+"Dies ist kein GoodsList Server." = "Dies ist kein GoodsList Server.";
 "Bitte eine gültige Serveradresse eingeben." = "Bitte eine gültige Serveradresse eingeben.";
 "Liste nicht gefunden. Bitte den Code prüfen. Listen werden nach langer Inaktivität gelöscht." = "Liste nicht gefunden. Bitte den Code prüfen. Listen werden nach langer Inaktivität gelöscht.";
 "Dieser Einladungslink ist abgelaufen oder ungültig." = "Dieser Einladungslink ist abgelaufen oder ungültig.";

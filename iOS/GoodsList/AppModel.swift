@@ -12,6 +12,8 @@ final class AppModel: ObservableObject {
     /// What the user sees: the last server state with the pending changes on top.
     @Published var items: [ShoppingItem] = []
     @Published private(set) var isOffline = false
+    /// Offline because another service answers at the saved address.
+    @Published private(set) var isWrongServer = false
     @Published private(set) var pendingCount = 0
     @Published var rememberedPhotos: [RememberedPhoto] = []
     @Published var revision = 0
@@ -125,6 +127,7 @@ final class AppModel: ObservableObject {
         revision = 0
         isLoaded = false
         isOffline = false
+        isWrongServer = false
         pendingCount = 0
     }
 
@@ -158,7 +161,7 @@ final class AppModel: ObservableObject {
     private func report(_ error: Error) {
         switch SyncFailure.of(error) {
         case .cancelled: return
-        case .offline: return // the offline banner tells
+        case .offline, .wrongServer: return // the offline banner tells
         case .listGone, .rateLimited, .other: errorMessage = friendlyMessage(error)
         }
     }
@@ -214,8 +217,9 @@ final class AppModel: ObservableObject {
         .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid,
     ]
 
-    /// The server behind a typed address: the first candidate that answers GET /info,
-    /// `https://` before `http://`. Throws the first failure, a certificate failure at once.
+    /// The server behind a typed address: the first candidate that is a GoodsList server,
+    /// `https://` before `http://`. Throws the first failure, but rather "not a GoodsList
+    /// server" than "no answer"; a certificate failure at once.
     private func probe(_ address: String) async throws -> URL {
         var failure: Error = AppError.invalidURL
         for (index, candidate) in Links.serverCandidates(address).enumerated() {
@@ -224,7 +228,7 @@ final class AppModel: ObservableObject {
                 return candidate
             } catch {
                 if let code = (error as? URLError)?.code, Self.certificateFailures.contains(code) { throw error }
-                if index == 0 { failure = error }
+                if index == 0 || SyncFailure.of(error) == .wrongServer { failure = error }
             }
         }
         throw failure
@@ -279,16 +283,13 @@ final class AppModel: ObservableObject {
     }
 
     /// A web link may use a different address than the API: /info tells which.
-    private func resolveServer(_ linkBase: URL) async -> URL {
+    private func resolveServer(_ linkBase: URL) async throws -> URL {
         if let currentServer = try? normalizedServerURL() {
             if currentServer.absoluteString == linkBase.absoluteString { return currentServer }
             if let publicShare, publicShare.absoluteString == linkBase.absoluteString { return currentServer }
         }
-        if let info = try? await APIClient(baseURL: linkBase).info(),
-           let api = info.apiUrl.flatMap({ URL(string: $0) }).flatMap({ Links.cleanBase($0) }) {
-            return api
-        }
-        return linkBase
+        let info = try await APIClient(baseURL: linkBase).info()
+        return info.apiUrl.flatMap { URL(string: $0) }.flatMap { Links.cleanBase($0) } ?? linkBase
     }
 
     // MARK: - Memberships
@@ -371,7 +372,7 @@ final class AppModel: ObservableObject {
             try await refresh()
             await loadMetadata()
         } catch {
-            if SyncFailure.of(error) == .offline {
+            if isOffline {
                 isLoaded = true // show the cached list (or an empty one) with the offline banner
             } else {
                 report(error)
@@ -425,7 +426,7 @@ final class AppModel: ObservableObject {
             }
             var requested = target.server
             if let linkBase = requested, !target.isAPI {
-                requested = await self.resolveServer(linkBase)
+                requested = try await self.resolveServer(linkBase)
             }
             let url = try await self.server(for: requested)
             var added: [Membership] = []
@@ -456,8 +457,10 @@ final class AppModel: ObservableObject {
             try await flush(client)
             data = try await client.fetchList()
         } catch {
-            if code == activeCode && SyncFailure.of(error) == .offline {
+            let failure = SyncFailure.of(error)
+            if code == activeCode && (failure == .offline || failure == .wrongServer) {
                 isOffline = true
+                isWrongServer = failure == .wrongServer
                 if pollingTask == nil { startPolling() }
             }
             throw error
@@ -466,6 +469,7 @@ final class AppModel: ObservableObject {
         queue.received(data)
         isLoaded = true
         isOffline = false
+        isWrongServer = false
         applyOverlay()
         renameMembership(code, to: data.name)
         if pollingTask == nil { startPolling() }
@@ -668,7 +672,7 @@ final class AppModel: ObservableObject {
     func useServer(_ address: String) async {
         await perform {
             let url = try await self.probe(address)
-            let api = await self.resolveServer(url)
+            let api = try await self.resolveServer(url)
             _ = try await APIClient(baseURL: api).info()
             self.adopt(server: api)
             await self.loadMetadata()

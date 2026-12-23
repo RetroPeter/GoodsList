@@ -6,9 +6,11 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpResponseValidator
+import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.ResponseException
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.plugins.plugin
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -24,6 +26,10 @@ import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.util.AttributeKey
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json as KxJson
 
 /** Header that carries the list code - never put it into a path or query. */
@@ -33,6 +39,12 @@ const val BUNDLE_HEADER = "X-GoodsList-Bundle"
 const val TEXT_HEADER = "X-GoodsList-Text"
 const val AUTHOR_HEADER = "X-GoodsList-Author"
 const val AMOUNT_HEADER = "X-GoodsList-Amount"
+
+/** Something answers at this address, but it is no GoodsList server. */
+class NotGoodsListException : Exception("not a GoodsList server")
+
+/** Marks GET /info: sent without a list code and before the server is known. */
+private val InfoRequest = AttributeKey<Unit>("GoodsListInfo")
 
 /** 404 `{"detail":"list_not_found"}`: unknown/invalid code or the list was removed. */
 class ListNotFoundException : Exception("list_not_found")
@@ -52,6 +64,11 @@ class BundlesUnsupportedException : Exception("bundles_unsupported")
 /**
  * HTTP client for one API URL. [code] = the list all list-scoped requests
  * go to; null for the list-independent calls (info, privacy, create).
+ *
+ * Nothing but GET /info leaves this client before the server has identified
+ * itself as GoodsList: no list code, no text, no photo. Whatever interrupts
+ * a request (network change, server gone, app in the background) makes the
+ * client ask again, as someone else may answer at the address by then.
  */
 class GoodsListClient(baseUrl: String, private val code: String?, suppliedEngine: HttpClientEngine? = null) {
 
@@ -80,7 +97,8 @@ class GoodsListClient(baseUrl: String, private val code: String?, suppliedEngine
         HttpResponseValidator {
             // Typed errors for the details the app reacts to; other 404s/409s
             // (item gone, image gone) stay plain ResponseExceptions.
-            handleResponseExceptionWithRequest { cause, _ ->
+            handleResponseExceptionWithRequest { cause, request ->
+                if (InfoRequest in request.attributes) return@handleResponseExceptionWithRequest
                 val e = cause as? ClientRequestException ?: return@handleResponseExceptionWithRequest
                 val status = e.response.status
                 if (status != HttpStatusCode.NotFound && status != HttpStatusCode.Conflict) {
@@ -102,16 +120,47 @@ class GoodsListClient(baseUrl: String, private val code: String?, suppliedEngine
                 }
             }
         }
-        defaultRequest {
-            if (code != null) header(LIST_HEADER, code)
+    }
+
+    @Volatile private var identified = false
+    private val identifying = Mutex()
+
+    init {
+        http.plugin(HttpSend).intercept { request ->
+            if (InfoRequest in request.attributes) return@intercept execute(request)
+            if (!identified) identifying.withLock { if (!identified) info() }
+            if (code != null) request.headers[LIST_HEADER] = code
+            try {
+                execute(request)
+            } catch (e: Throwable) {
+                identified = false
+                throw e
+            }
         }
     }
 
     /** Paths are relative to the API URL (it may carry a prefix). */
     private val base = baseUrl.trimEnd('/')
 
-    suspend fun info(): ServerInfo =
-        http.get("$base/info").body()
+    /** Throws [NotGoodsListException] for every answer that is not a GoodsList server's. */
+    suspend fun info(): ServerInfo {
+        val body = try {
+            http.get("$base/info") { attributes.put(InfoRequest, Unit) }.bodyAsText()
+        } catch (e: ResponseException) {
+            // A busy server or a proxy without its server says nothing about who it is.
+            val status = e.response.status.value
+            if (status == 408 || status == 429 || status >= 500) throw e
+            throw NotGoodsListException()
+        }
+        val info = try {
+            json.decodeFromString<ServerInfo>(body)
+        } catch (e: SerializationException) {
+            throw NotGoodsListException()
+        }
+        if (!info.isGoodsList) throw NotGoodsListException()
+        identified = true
+        return info
+    }
 
     suspend fun words(): WordList =
         http.get("$base/words").body()
@@ -240,7 +289,7 @@ class GoodsListClient(baseUrl: String, private val code: String?, suppliedEngine
     private suspend fun <T> transferRequest(block: suspend () -> T): T {
         try { return block() }
         catch (e: kotlinx.coroutines.CancellationException) { throw e }
-        catch (e: io.ktor.client.plugins.ResponseException) {
+        catch (e: ResponseException) {
             if (e.response.status == HttpStatusCode.NotFound) {
                 val detail = runCatching { json.decodeFromString<ErrorResponse>(e.response.bodyAsText()).detail }.getOrNull()
                 throw TransferException(if (detail == "item not found") TransferFailure.CHANGED else TransferFailure.UNAVAILABLE)
@@ -260,7 +309,7 @@ class GoodsListClient(baseUrl: String, private val code: String?, suppliedEngine
             contentType(ContentType.Application.Json)
             setBody(BundlePayload(codes))
         }.body<BundleCreated>().token
-    } catch (e: io.ktor.client.plugins.ResponseException) {
+    } catch (e: ResponseException) {
         // list_not_found is already a typed exception; any other 404 = route missing.
         if (e.response.status == HttpStatusCode.NotFound) throw BundlesUnsupportedException()
         throw e

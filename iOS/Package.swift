@@ -11,12 +11,12 @@ let package = Package(
             name: "GoodsListLogic",
             path: "GoodsList",
             exclude: [
-                "APIClient.swift", "AppModel.swift", "Assets.xcassets", "EmojiPicker.swift", "Info.plist",
+                "AppModel.swift", "Assets.xcassets", "EmojiPicker.swift", "Info.plist",
                 "KeychainStore.swift", "ListQueue.swift", "ListView.swift", "OfflineStore.swift",
                 "PhotoProcessor.swift", "PhotoViews.swift", "RootView.swift", "SettingsView.swift",
                 "GoodsListApp.swift", "Suggestions.swift", "Theme.swift", "AboutView.swift", "Fonts", "de.lproj", "en.lproj", "words.json", "PrivacyInfo.xcprivacy",
             ],
-            sources: ["Models.swift", "PendingOps.swift", "LocalLists.swift", "OfflineState.swift", "EmojiText.swift", "Amount.swift", "Links.swift"]
+            sources: ["Models.swift", "PendingOps.swift", "LocalLists.swift", "OfflineState.swift", "EmojiText.swift", "Amount.swift", "Links.swift", "APIClient.swift"]
         ),
         .testTarget(name: "GoodsListLogicTests", dependencies: ["GoodsListLogic"], path: "Tests"),
     ]

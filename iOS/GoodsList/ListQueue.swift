@@ -116,7 +116,7 @@ final class ListQueue {
                     pausedUntil = Date().addingTimeInterval(TimeInterval(seconds))
                     report.pausedSeconds = seconds
                     return report
-                case .offline, .cancelled, .listGone:
+                case .offline, .wrongServer, .cancelled, .listGone:
                     throw error
                 case .other:
                     // The server refuses this change: retrying will not help.

@@ -1,19 +1,39 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// Servers that identified themselves as GoodsList since the last interruption.
+private actor IdentifiedServers {
+    static let shared = IdentifiedServers()
+    private var urls: Set<URL> = []
+
+    func contains(_ url: URL) -> Bool { urls.contains(url) }
+    func insert(_ url: URL) { urls.insert(url) }
+    func remove(_ url: URL) { urls.remove(url) }
+}
+
+/// Nothing but GET /info leaves this client before the server has identified
+/// itself as GoodsList: no list code, no text, no photo. After every
+/// interrupted request it asks again, as someone else may answer at the
+/// address by then.
 
 struct APIClient {
     let baseURL: URL
     let listCode: String?
+    private let session: URLSession
 
-    private static let session: URLSession = {
+    private static let defaultSession: URLSession = {
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 50
         configuration.timeoutIntervalForResource = 120
         return URLSession(configuration: configuration)
     }()
 
-    init(baseURL: URL, listCode: String? = nil) {
+    init(baseURL: URL, listCode: String? = nil, session: URLSession? = nil) {
         self.baseURL = baseURL
         self.listCode = listCode
+        self.session = session ?? Self.defaultSession
     }
 
     // MARK: - Request plumbing
@@ -48,9 +68,6 @@ struct APIClient {
         if body != nil {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        if let listCode {
-            request.setValue(listCode, forHTTPHeaderField: "X-GoodsList-List")
-        }
         for (name, value) in headers {
             request.setValue(value, forHTTPHeaderField: name)
         }
@@ -78,8 +95,24 @@ struct APIClient {
         return data
     }
 
-    private func perform(_ request: URLRequest) async throws -> Data {
-        let (data, response) = try await Self.session.data(for: request)
+    private func perform(_ request: URLRequest, upload: Data? = nil) async throws -> Data {
+        if await !IdentifiedServers.shared.contains(baseURL) { _ = try await info() }
+        var request = request
+        if let listCode {
+            request.setValue(listCode, forHTTPHeaderField: "X-GoodsList-List")
+        }
+        let data: Data
+        let response: URLResponse
+        do {
+            if let upload {
+                (data, response) = try await session.upload(for: request, from: upload)
+            } else {
+                (data, response) = try await session.data(for: request)
+            }
+        } catch {
+            await IdentifiedServers.shared.remove(baseURL)
+            throw error
+        }
         return try validated(data, response)
     }
 
@@ -95,8 +128,19 @@ struct APIClient {
 
     // MARK: - Server
 
+    /// Throws `AppError.notGoodsList` for every answer that is not a GoodsList server's.
     func info(timeout: TimeInterval = 10) async throws -> APIInfo {
-        try await send(request(path: "info", timeout: timeout), as: APIInfo.self)
+        let (data, response) = try await session.data(for: try request(path: "info", timeout: timeout))
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        // A busy server or a proxy without its server says nothing about who it is.
+        if status == 429 { _ = try validated(data, response) }
+        if status == 408 || status >= 500 { throw AppError.server("HTTP \(status)") }
+        guard (200..<300).contains(status), let info = try? decode(data, as: APIInfo.self), info.isGoodsList else {
+            await IdentifiedServers.shared.remove(baseURL)
+            throw AppError.notGoodsList
+        }
+        await IdentifiedServers.shared.insert(baseURL)
+        return info
     }
 
     /// The server's privacy notice as Markdown; fails when the server has none.
@@ -210,15 +254,13 @@ struct APIClient {
         if let amount { headers["X-GoodsList-Amount"] = Self.headerValue(amount) }
         var req = try request(path: "photos", method: "POST", query: query, timeout: 90, headers: headers)
         req.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
-        let (data, response) = try await Self.session.upload(for: req, from: jpeg)
-        return try decode(try validated(data, response), as: PhotoCreated.self)
+        return try decode(try await perform(req, upload: jpeg), as: PhotoCreated.self)
     }
 
     func putThumb(photoID: Int, jpeg: Data) async throws {
         var req = try request(path: "photos/\(photoID)/thumb", method: "PUT", timeout: 60)
         req.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
-        let (data, response) = try await Self.session.upload(for: req, from: jpeg)
-        _ = try validated(data, response)
+        _ = try await perform(req, upload: jpeg)
     }
 
     /// ASCII letters, digits and `-._~` stay; everything else is percent-encoded (the server decodes it).
@@ -243,6 +285,8 @@ enum AppError: LocalizedError {
     case invalidURL
     case message(String)
     case offline
+    /// Another service answers at this address: nothing was sent there.
+    case notGoodsList
     /// 429: too many requests; try again in `seconds`.
     case rateLimited(seconds: Int)
 
@@ -252,6 +296,8 @@ enum AppError: LocalizedError {
         switch self {
         case .offline:
             return Self.offlineMessage
+        case .notGoodsList:
+            return loc("Dies ist kein GoodsList Server.")
         case .invalidURL:
             return loc("Bitte eine gültige Serveradresse eingeben.")
         case .message(let text):
@@ -285,6 +331,8 @@ enum AppError: LocalizedError {
 enum SyncFailure: Equatable {
     /// No connection (or the server is unreachable): keep the changes, retry later.
     case offline
+    /// Another service answers at the saved address: keep the changes and the list, retry later.
+    case wrongServer
     /// "Too many requests": keep the changes, send again in `seconds`.
     case rateLimited(seconds: Int)
     case cancelled
@@ -298,6 +346,7 @@ enum SyncFailure: Equatable {
         if let urlError = error as? URLError {
             return urlError.code == .cancelled ? .cancelled : .offline
         }
+        if case AppError.notGoodsList = error { return .wrongServer }
         if case AppError.rateLimited(let seconds) = error { return .rateLimited(seconds: seconds) }
         if case AppError.server(let detail) = error, detail == "list_not_found" { return .listGone }
         // Proxy or server trouble (5xx, timeout): keep the changes and retry later.

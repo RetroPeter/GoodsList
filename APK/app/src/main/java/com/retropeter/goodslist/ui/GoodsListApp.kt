@@ -274,6 +274,7 @@ internal fun Resources.errorText(error: AppError): String = when (error) {
         TransferFailure.UNAVAILABLE -> R.string.transfer_unavailable
         TransferFailure.OTHER_SERVER -> R.string.transfer_other_server
     })
+    AppError.NotGoodsList -> getString(R.string.error_not_goodslist)
     AppError.InvalidResponse -> getString(R.string.error_invalid_response)
     AppError.ListNotFound -> getString(R.string.error_list_not_found)
     AppError.InvalidCode -> getString(R.string.error_invalid_code)

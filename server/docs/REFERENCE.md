@@ -136,9 +136,15 @@ including assets and API routes. No resources are fetched from third parties.
 
 A pasted link (app "Join" field, `glist join`) is resolved like this: the
 link without the fragment (and without a query) is the base;
-`GET <base>/info` tells the `api_url`. If it has none, or `/info` is not
-there (404, not reachable, no JSON), the base itself is the API.
+`GET <base>/info` tells the `api_url`. If it has none, the base itself is
+the API.
 A bundle link (fragment `#b<token>`, several lists) is refused: join those in the app or browser client.
+
+The apps and the CLI send the list code, texts and photos only after
+`GET /info` was answered by a GoodsList server (`version` and `words_hash`
+are there; a `name`, if sent, is `GoodsList`). Any other answer – HTML, 404,
+other JSON – ends with "This is not a GoodsList server."; nothing else is
+sent and the address is not saved.
 
 ### Moving items between lists
 
@@ -444,7 +450,7 @@ unknown code: `404 {"detail":"list_not_found"}`.
 |---|---|---|---|
 | `GET` | `/` | – | Integrated browser client and share invitations (HTML) |
 | `GET` | `/healthz` | – | `{ok: true}` |
-| `GET` | `/info` | – | `{version, api_url, share_url, privacy, words_hash}`; `privacy` = `{hash}` or `null`, URLs `null` when unset; `words_hash` changes with the word list |
+| `GET` | `/info` | – | `{name, version, api_url, share_url, privacy, words_hash}`; `name` = `GoodsList` (since 1.5.6); `privacy` = `{hash}` or `null`, URLs `null` when unset; `words_hash` changes with the word list |
 | `GET` | `/words` | – | `{hash, words}` with `words` = `[{word, emoji}]`: every word the emoji mapping knows, in display form (`Passierte Tomaten`, `Tomato paste`) – for autocompletion. The apps ship a copy (`words.json`, created with `python -m app.emojis`; a test keeps it current) and show a known word's emoji at once, also offline and in lists without a server; the emoji of an item is still set by the server |
 | `GET` | `/privacy?lang=de\|en` | – | Privacy notice, `text/markdown` (without `lang`: by `Accept-Language`); 404 when disabled |
 | `POST` | `/bundles` | – | Body `{"codes": [<code>, ...]}` (2–20 existing lists, no list header) → `201 {token}`; `422 {"detail":"bundle_size"}`, `404 {"detail":"list_not_found"}` for an unknown code |

@@ -70,7 +70,7 @@ class CertTrustTest {
                         socket.use {
                             val reader = it.getInputStream().bufferedReader()
                             while (reader.readLine().orEmpty().isNotEmpty()) Unit
-                            val body = """{"version":"test"}"""
+                            val body = """{"name":"GoodsList","version":"test"}"""
                             it.getOutputStream().write(
                                 ("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n" +
                                     "Content-Length: ${body.length}\r\nConnection: close\r\n\r\n$body").toByteArray(),

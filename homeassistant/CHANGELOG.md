@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.6
+
+- The server names itself "GoodsList" in `/info`. The apps and the command line client `glist` check this before they send a list code; at any other server they say "This is not a GoodsList server." and send nothing. Servers up to 1.5.5 are still recognized.
+
 ## 1.5.5
 
 - The server's privacy notice is more precise (amounts, photos from the iOS app, appearance, encryption only with https). Apps and web interface show it once more.

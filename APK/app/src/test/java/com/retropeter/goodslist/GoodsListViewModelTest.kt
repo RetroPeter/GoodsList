@@ -30,7 +30,7 @@ class GoodsListViewModelTest {
         offline: OfflineStore = OfflineStore.None,
         handler: suspend (String, String?, String) -> Pair<String, HttpStatusCode> = { path, code, _ ->
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 "/list" -> """{"name":"${if (code == a.identity.code) "Food" else "Clothes"}","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
                 else -> error("Unexpected request $path")
             }
@@ -78,7 +78,7 @@ class GoodsListViewModelTest {
     @Test fun lateListNotFoundDoesNotForgetNewlySelectedList() = runTest {
         val release = CompletableDeferred<Unit>()
         withVm(handler = { path, code, _ ->
-            if (path == "/info") "{}" to HttpStatusCode.OK
+            if (path == "/info") """{"name":"GoodsList"}""" to HttpStatusCode.OK
             else if (code == a.identity.code) {
                 withContext(NonCancellable) { release.await() }
                 """{"detail":"list_not_found"}""" to HttpStatusCode.NotFound
@@ -101,7 +101,7 @@ class GoodsListViewModelTest {
             // The first probe of the new address (https) never answers, the second (http) does.
             if (host == "192.168.1.10" && probes++ == 0) awaitCancellation()
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 else -> """{"name":"${code.orEmpty()}","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
             }
         }) { vm, store ->
@@ -118,6 +118,7 @@ class GoodsListViewModelTest {
         withVm { vm, store ->
             advanceUntilIdle()
             vm.saveSettings("Alex", "https://default.example")
+            advanceUntilIdle()
             assertEquals("https://default.example", store.defaultApiUrl)
             assertEquals(a.identity, store.followedLists.active)
             assertEquals("https://one.example", vm.state.value.apiUrl)
@@ -153,7 +154,7 @@ class GoodsListViewModelTest {
     @Test fun creationFailurePreservesActiveListAndMemberships() = runTest {
         withVm(handler = { path, _, _ ->
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 "/lists" -> """{"detail":"busy"}""" to HttpStatusCode.ServiceUnavailable
                 else -> """{"name":"Food","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
             }
@@ -170,7 +171,7 @@ class GoodsListViewModelTest {
     @Test fun creatingListUsesActiveServerAndKeepsPreviousList() = runTest {
         withVm(saved = FollowedLists().upsert(b), handler = { path, _, _ ->
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 "/lists" -> """{"code":"0123456789abcdefgh01234567","name":"Food"}""" to HttpStatusCode.Created
                 else -> """{"name":"Food","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
             }
@@ -198,7 +199,7 @@ class GoodsListViewModelTest {
         val release = CompletableDeferred<Unit>()
         var loads = 0
         withVm(handler = { path, code, _ ->
-            if (path == "/info") "{}" to HttpStatusCode.OK
+            if (path == "/info") """{"name":"GoodsList"}""" to HttpStatusCode.OK
             else if (code == a.identity.code && ++loads == 1) {
                 withContext(NonCancellable) { release.await() }
                 """{"name":"Old A","items":[{"id":9,"text":"Old"}],"photos":[],"revision":90}""" to HttpStatusCode.OK
@@ -228,7 +229,7 @@ class GoodsListViewModelTest {
                     ServerCert("one.example:443", "AA:BB", "one", "one", 0L, 1000L, null),
                     java.io.IOException("untrusted"),
                 )
-            } else if (path == "/info") "{}" to HttpStatusCode.OK
+            } else if (path == "/info") """{"name":"GoodsList"}""" to HttpStatusCode.OK
             else """{"name":"Current","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
         }) { vm, _ ->
             runCurrent()
@@ -244,7 +245,7 @@ class GoodsListViewModelTest {
         val release = CompletableDeferred<Unit>()
         withVm(handler = { path, _, _ ->
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 "/lists" -> {
                     withContext(NonCancellable) { release.await() }
                     """{"code":"0123456789abcdefgh01234567","name":"Late"}""" to HttpStatusCode.Created
@@ -268,7 +269,7 @@ class GoodsListViewModelTest {
     @Test fun creatingOnAnExplicitServerUsesThatServer() = runTest {
         withVm(handler = { path, _, host ->
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 "/lists" -> {
                     assertEquals("other.example", host)
                     """{"code":"0123456789abcdefgh01234567","name":"Other"}""" to HttpStatusCode.Created
@@ -286,7 +287,7 @@ class GoodsListViewModelTest {
 
     @Test fun activeListNotFoundRemovesOnlyThatMembership() = runTest {
         withVm(handler = { path, code, _ ->
-            if (path == "/info") "{}" to HttpStatusCode.OK
+            if (path == "/info") """{"name":"GoodsList"}""" to HttpStatusCode.OK
             else if (code == a.identity.code) """{"detail":"list_not_found"}""" to HttpStatusCode.NotFound
             else """{"name":"Clothes","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
         }) { vm, store ->
@@ -333,7 +334,7 @@ class GoodsListViewModelTest {
     @Test fun leavingForAnOfflineInfoServerDoesNotReuseOldShareBase() = runTest {
         withVm(handler = { path, _, host ->
             when {
-                path == "/info" && host == "one.example" -> """{"share_url":"https://share-one.example"}""" to HttpStatusCode.OK
+                path == "/info" && host == "one.example" -> """{"name":"GoodsList","share_url":"https://share-one.example"}""" to HttpStatusCode.OK
                 path == "/info" -> """{"detail":"offline"}""" to HttpStatusCode.ServiceUnavailable
                 else -> """{"name":"Current","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
             }
@@ -355,7 +356,7 @@ class GoodsListViewModelTest {
             cacheWords(b.identity.apiUrl, WordList("clothes", listOf(Word("Shirt", "👕"))))
         }, handler = { path, code, host ->
             when {
-                path == "/info" && host == "one.example" -> """{"share_url":"https://share-one.example","words_hash":"food"}""" to HttpStatusCode.OK
+                path == "/info" && host == "one.example" -> """{"name":"GoodsList","share_url":"https://share-one.example","words_hash":"food"}""" to HttpStatusCode.OK
                 path == "/info" -> "{}" to HttpStatusCode.ServiceUnavailable
                 code == a.identity.code -> {
                     release.await()
@@ -395,7 +396,7 @@ class GoodsListViewModelTest {
         val stopped = mutableSetOf<String?>()
         withVm(paused = false, handler = { path, code, _ ->
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 "/events" -> {
                     waiting += code
                     try { awaitCancellation() } finally { waiting -= code; stopped += code }
@@ -415,7 +416,7 @@ class GoodsListViewModelTest {
     @Test fun renamingUpdatesOnlyTheActiveMembership() = runTest {
         var renamed = false
         withVm(handler = { path, _, _ ->
-            if (path == "/info") "{}" to HttpStatusCode.OK
+            if (path == "/info") """{"name":"GoodsList"}""" to HttpStatusCode.OK
             else """{"name":"${if (renamed) "Fruit" else "Food"}","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
         }) { vm, store ->
             advanceUntilIdle()
@@ -433,7 +434,7 @@ class GoodsListViewModelTest {
         val release = CompletableDeferred<Unit>()
         withVm(handler = { path, _, host ->
             when (path) {
-                "/info" -> """{"privacy":{"hash":"same"}}""" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList","privacy":{"hash":"same"}}""" to HttpStatusCode.OK
                 "/privacy" -> {
                     if (host == "one.example") withContext(NonCancellable) { release.await() }
                     host to HttpStatusCode.OK
@@ -478,7 +479,7 @@ class GoodsListViewModelTest {
         val requests = mutableListOf<String>()
         withVm(saved = FollowedLists().upsert(a2).upsert(a), requests = requests, handler = { path, code, _ ->
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 "/list" -> """{"name":"Food","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
                 "/bundles" -> """{"token":"3123456789abcdefghjkmnpqrs"}""" to HttpStatusCode.Created
                 else -> error("Unexpected $path")
@@ -497,7 +498,7 @@ class GoodsListViewModelTest {
     @Test fun oldServerReportsBundlesUnsupported() = runTest {
         withVm(saved = FollowedLists().upsert(a2).upsert(a), handler = { path, _, _ ->
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 "/list" -> """{"name":"Food","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
                 else -> """{"detail":"Not Found"}""" to HttpStatusCode.NotFound
             }
@@ -513,7 +514,7 @@ class GoodsListViewModelTest {
         val c = "4123456789abcdefghjkmnpqrs"
         withVm(handler = { path, code, _ ->
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 "/list" -> """{"name":"x","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
                 "/bundle" -> """{"lists":[{"code":"${a.identity.code}","name":"Food"},{"code":"$c","name":"Garden"},{"code":"${a2.identity.code}","name":"Drinks"}]}""" to HttpStatusCode.OK
                 else -> error("Unexpected $path")
@@ -538,7 +539,7 @@ class GoodsListViewModelTest {
     @Test fun onlyTheLatestDeepLinkAsksToJoin() = runTest {
         withVm(handler = { path, _, _ ->
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 "/list" -> """{"name":"Drinks","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
                 "/bundle" -> """{"lists":[{"code":"${a2.identity.code}","name":"Drinks"}]}""" to HttpStatusCode.OK
                 else -> error("Unexpected $path")
@@ -564,7 +565,7 @@ class GoodsListViewModelTest {
     @Test fun expiredBundleShowsError() = runTest {
         withVm(handler = { path, _, _ ->
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 "/list" -> """{"name":"x","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
                 else -> """{"detail":"bundle_not_found"}""" to HttpStatusCode.NotFound
             }
@@ -580,7 +581,7 @@ class GoodsListViewModelTest {
         val requests = mutableListOf<String>()
         withVm(requests = requests, handler = { path, _, _ ->
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 "/list" -> """{"name":"x","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
                 "/bundle" -> """{"lists":[{"code":"${a2.identity.code}","name":"Drinks"}]}""" to HttpStatusCode.OK
                 else -> error("Unexpected $path")
@@ -604,7 +605,7 @@ class GoodsListViewModelTest {
         val release = CompletableDeferred<Unit>()
         withVm(saved = FollowedLists().upsert(a2).upsert(b).upsert(a), handler = { path, code, _ ->
             when (path) {
-                "/info" -> "{}" to HttpStatusCode.OK
+                "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                 "/list" -> """{"name":"x","items":[],"photos":[],"revision":1}""" to HttpStatusCode.OK
                 "/bundle" -> {
                     withContext(NonCancellable) { release.await() }
@@ -674,7 +675,7 @@ class GoodsListViewModelTest {
                 when (path) {
                     "/lists" -> """{"code":"${a.identity.code}","name":"Home"}""" to HttpStatusCode.OK
                     "/items" -> """{"created":[],"skipped":0,"revision":2}""" to HttpStatusCode.OK
-                    "/info" -> "{}" to HttpStatusCode.OK
+                    "/info" -> """{"name":"GoodsList"}""" to HttpStatusCode.OK
                     "/list" -> """{"name":"Home","items":[{"id":7,"text":"Milk"}],"photos":[],"revision":2}""" to HttpStatusCode.OK
                     else -> error("Unexpected request $path")
                 }
@@ -683,6 +684,7 @@ class GoodsListViewModelTest {
             advanceUntilIdle()
             assertEquals(emptyList<String>(), requests)
             vm.saveSettings("Alex", "https://one.example")
+            advanceUntilIdle()
             assertEquals(listOf(local), vm.state.value.uploadOffer?.lists)
             vm.confirmUpload()
             advanceUntilIdle()
@@ -690,7 +692,7 @@ class GoodsListViewModelTest {
             assertNull(vm.state.value.uploadOffer)
             assertEquals(listOf(moved), store.followedLists.lists.map { it.identity })
             assertEquals(moved, store.followedLists.active)
-            assertEquals(listOf("/lists", "/items"), requests.take(2))
+            assertEquals(listOf("/lists", "/items"), requests.filter { it != "/info" }.take(2))
             assertNull(offline.saved[local.identity])
             assertEquals(listOf("Milk"), vm.state.value.items.map { it.text })
             assertFalse(vm.state.value.isLocal)
@@ -701,6 +703,7 @@ class GoodsListViewModelTest {
         val local = FollowedList(ListIdentity(LOCAL_SERVER, "home"), "Home")
         withVm(saved = FollowedLists().upsert(local), offline = MemoryOffline(), configureStore = { defaultApiUrl = LOCAL_SERVER }) { vm, store ->
             vm.saveSettings("Alex", "https://one.example")
+            advanceUntilIdle()
             vm.cancelUpload()
             advanceUntilIdle()
             assertNull(vm.state.value.uploadOffer)

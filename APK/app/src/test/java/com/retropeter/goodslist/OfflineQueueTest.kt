@@ -16,9 +16,10 @@ class OfflineQueueTest {
     private val list = ListIdentity("https://one.example", "0123456789abcdefgh01234567")
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
 
-    /** Client whose server answers [answer] for "METHOD path"; records every request. */
+    /** Client whose server answers [answer] for "METHOD path"; records every request but GET /info. */
     private fun client(requests: MutableList<String>, answer: (String) -> Pair<String, HttpStatusCode>) =
         GoodsListClient(list.apiUrl, list.code, MockEngine { request ->
+            if (request.url.encodedPath == "/info") return@MockEngine respond("""{"name":"GoodsList"}""", HttpStatusCode.OK, json)
             val key = "${request.method.value} ${request.url.encodedPath}"
             requests += key
             val (body, status) = answer(key)
@@ -154,6 +155,7 @@ class OfflineQueueTest {
         queue.change { listOf(PendingOp.Delete(1), PendingOp.Delete(2)) }
         val requests = mutableListOf<String>()
         val c = GoodsListClient(list.apiUrl, list.code, MockEngine { request ->
+            if (request.url.encodedPath == "/info") return@MockEngine respond("""{"name":"GoodsList"}""", HttpStatusCode.OK, json)
             requests += request.url.encodedPath
             respond("", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.RetryAfter, "30"))
         })
@@ -174,6 +176,7 @@ class OfflineQueueTest {
         queue.change { listOf(PendingOp.Add(-1, "Salt, coarse", "Alex", whole = true)) }
         val bodies = mutableListOf<String>()
         val c = GoodsListClient(list.apiUrl, list.code, MockEngine { request ->
+            if (request.url.encodedPath == "/info") return@MockEngine respond("""{"name":"GoodsList"}""", HttpStatusCode.OK, json)
             bodies += (request.body as TextContent).text
             respond(added.first, HttpStatusCode.OK, json)
         })
@@ -239,6 +242,7 @@ class OfflineQueueTest {
         val requests = mutableListOf<String>()
         var amountHeader: String? = null
         val c = GoodsListClient(list.apiUrl, list.code, MockEngine { request ->
+            if (request.url.encodedPath == "/info") return@MockEngine respond("""{"name":"GoodsList"}""", HttpStatusCode.OK, json)
             val key = "${request.method.value} ${request.url.encodedPath}"
             if (key == "POST /photos") amountHeader = request.headers[AMOUNT_HEADER]
             requests += key + ((request.body as? TextContent)?.text?.let { " $it" } ?: "")

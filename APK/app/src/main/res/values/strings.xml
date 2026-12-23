@@ -166,6 +166,7 @@
         <item quantity="other">%d changes could not be synced and were dropped</item>
     </plurals>
     <string name="error_unreachable">Server unreachable</string>
+    <string name="error_not_goodslist">This is not a GoodsList server.</string>
     <string name="error_invalid_response">Unexpected answer – check the server URL and reverse proxy</string>
     <string name="error_http">Server error (HTTP %d)</string>
     <string name="error_untrusted_certificate">Certificate not trusted</string>

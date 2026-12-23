@@ -18,6 +18,8 @@ async def healthz():
 @router.get("/info")
 async def info(ctx: Context = Depends(get_ctx)):
     return {
+        # The apps send list codes only to a server that names itself so.
+        "name": "GoodsList",
         "version": VERSION,
         "api_url": ctx.settings.api_url,
         "share_url": ctx.settings.share_url,

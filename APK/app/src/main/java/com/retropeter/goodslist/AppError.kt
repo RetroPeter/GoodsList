@@ -13,6 +13,9 @@ import kotlinx.serialization.SerializationException
 sealed interface AppError {
     data class Unreachable(val detail: String?) : AppError
 
+    /** Another service answers at this address: nothing was sent there. */
+    data object NotGoodsList : AppError
+
     /** Answer that is not our JSON, e.g. a proxy catch-all page. */
     data object InvalidResponse : AppError
     data class Transfer(val failure: TransferFailure) : AppError
@@ -56,6 +59,7 @@ fun Throwable.toAppError(): AppError {
 private fun Throwable.toPlainAppError(): AppError = when (this) {
     is TransferException -> AppError.Transfer(failure)
     is UnreadableListException -> AppError.LocalUnreadable
+    is NotGoodsListException -> AppError.NotGoodsList
     is ListNotFoundException -> AppError.ListNotFound
     is PhotoLimitException -> AppError.PhotoLimit
     is PhotoNotFoundException -> AppError.PhotoGone

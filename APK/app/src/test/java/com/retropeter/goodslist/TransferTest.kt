@@ -35,7 +35,7 @@ class TransferTest {
                         assertFalse((request.body as TextContent).text.contains(b.identity.code))
                     }
                     val response = when {
-                        request.url.encodedPath == "/info" -> "{}"
+                        request.url.encodedPath == "/info" -> """{"name":"GoodsList"}"""
                         request.url.encodedPath.endsWith("/undo") -> """{"ok":true}"""
                         request.url.encodedPath.endsWith("/transfer") -> """{"operation_id":"operation","item":{"id":7,"text":"Shirt"},"revision":3,"target_revision":2}"""
                         else -> """{"name":"Food","items":[],"photos":[],"revision":1}"""
@@ -72,7 +72,7 @@ class TransferTest {
                 dispatcher = StandardTestDispatcher(testScheduler)
                 addHandler { request ->
                     requests += request.url.encodedPath
-                    respond(if (request.url.encodedPath == "/info") "{}" else """{"name":"Food","items":[],"photos":[],"revision":1}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType,"application/json"))
+                    respond(if (request.url.encodedPath == "/info") """{"name":"GoodsList"}""" else """{"name":"Food","items":[],"photos":[],"revision":1}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType,"application/json"))
                 }
             })
         }
@@ -106,7 +106,7 @@ class TransferTest {
                 addHandler { request ->
                     if (request.url.encodedPath.endsWith("/transfer"))
                         respond("""{"detail":"$detail"}""", status, headersOf(HttpHeaders.ContentType,"application/json"))
-                    else respond(if (request.url.encodedPath == "/info") "{}" else """{"name":"Food","items":[],"photos":[],"revision":1}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType,"application/json"))
+                    else respond(if (request.url.encodedPath == "/info") """{"name":"GoodsList"}""" else """{"name":"Food","items":[],"photos":[],"revision":1}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType,"application/json"))
                 }
             })
         }

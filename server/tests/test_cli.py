@@ -33,6 +33,9 @@ def load_glist():
 glist = load_glist()
 CODE = codes.generate()
 NORM = codes.normalize(CODE)
+# GET /info of servers up to 1.5.5: no name.
+OLD_INFO = {"version": "1.5.5", "api_url": None, "share_url": None, "privacy": None, "words_hash": "abc"}
+STRANGERS = ["other", "empty", "html", "missing", "gone"]
 
 
 @pytest.fixture
@@ -43,17 +46,24 @@ def server():
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802 - stdlib name
             seen.append(self.path)
+            assert self.headers["X-GoodsList-List"] is None
             scenario = self.path.strip("/").split("/")[0]
             if scenario == "api" and self.path.endswith("/info"):
                 body, status, ctype = json.dumps(
-                    {"api_url": "https://api.example.org/", "share_url": None}
+                    {**OLD_INFO, "api_url": "https://api.example.org/"}
                 ), 200, "application/json"
             elif scenario == "same" and self.path.endswith("/info"):
-                body, status, ctype = json.dumps({"api_url": None}), 200, "application/json"
+                body, status, ctype = json.dumps(OLD_INFO), 200, "application/json"
             elif scenario == "evil" and self.path.endswith("/info"):
-                body, status, ctype = json.dumps({"api_url": "file:///etc/passwd"}), 200, "application/json"
+                body, status, ctype = json.dumps({**OLD_INFO, "api_url": "file:///etc/passwd"}), 200, "application/json"
             elif scenario == "nohost" and self.path.endswith("/info"):
-                body, status, ctype = json.dumps({"api_url": "https:///path"}), 200, "application/json"
+                body, status, ctype = json.dumps({**OLD_INFO, "api_url": "https:///path"}), 200, "application/json"
+            elif scenario == "other":
+                body, status, ctype = json.dumps({"name": "Cartarium", "version": "1.0.10"}), 200, "application/json"
+            elif scenario == "empty":
+                body, status, ctype = "{}", 200, "application/json"
+            elif scenario == "gone":
+                body, status, ctype = json.dumps({"detail": "list_not_found"}), 404, "application/json"
             elif scenario == "html":
                 body, status, ctype = "<html>website</html>", 200, "text/html"
             elif scenario == "broken":
@@ -113,19 +123,41 @@ def test_query_is_not_part_of_the_base(server):
     assert seen == ["/api/info"]
 
 
-@pytest.mark.parametrize("scenario", ["missing", "html"])
-def test_no_usable_info_falls_back_to_base(server, capsys, scenario):
-    base, _ = server
-    assert glist.resolve_join(f"{base}/{scenario}/#{CODE}", "x") == (f"{base}/{scenario}", NORM)
-    assert f"{base}/{scenario}/info" in capsys.readouterr().err
+@pytest.mark.parametrize("scenario", STRANGERS)
+def test_link_to_another_service_is_refused(server, scenario):
+    base, seen = server
+    with pytest.raises(glist.NotGoodsList, match="This is not a GoodsList server"):
+        glist.resolve_join(f"{base}/{scenario}/#{CODE}", "x")
+    assert seen == [f"/{scenario}/info"]
 
 
-def test_unreachable_falls_back_to_base(capsys):
+@pytest.mark.parametrize("scenario", STRANGERS)
+def test_another_service_gets_no_code_and_is_not_saved(server, scenario, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    base, seen = server
+    url = f"{base}/{scenario}"
+    before = glist.save_config({"url": url, "code": CODE}).read_text()  # a wrong address saved earlier
+    for argv in (["ls"], ["add", "Milk"], ["new", "Food"], ["join", CODE], ["share"], ["config", "--url", url]):
+        assert glist.main(argv) == 1
+        assert "This is not a GoodsList server" in capsys.readouterr().err
+    assert set(seen) == {f"/{scenario}/info"}
+    assert glist.config_path().read_text() == before
+
+
+def test_a_server_with_a_name_is_accepted():
+    assert glist.is_goodslist({"name": "GoodsList", "version": "9"})
+    assert not glist.is_goodslist({**OLD_INFO, "name": "Cartarium"})
+
+
+def test_empty_port_stays_no_connection(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]  # closed again: nothing listens there
-    base = f"http://127.0.0.1:{port}"
-    assert glist.resolve_join(f"{base}/#{CODE}", "x") == (base, NORM)
+    with pytest.raises(glist.CliError, match="cannot reach"):
+        glist.resolve_join(f"http://127.0.0.1:{port}/#{CODE}", "x")
+    # The server may just be off: the address is still stored.
+    assert glist.main(["config", "--url", f"http://127.0.0.1:{port}"]) == 0
     assert "cannot reach" in capsys.readouterr().err
 
 
@@ -196,7 +228,7 @@ def test_public_http_is_refused(capsys):
 def test_redirect_to_public_http_is_refused(server):
     base, _ = server
     with pytest.raises(glist.CliError, match="needs https"):
-        glist.Client(f"{base}/redirect", CODE).request("GET", "/info")
+        glist.Client(f"{base}/redirect", CODE).info()
 
 
 # --- JPEG metadata stripping ------------------------------------------------
@@ -455,7 +487,7 @@ def https_server(self_signed, tmp_path, monkeypatch):
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):  # noqa: N802 - stdlib name
-            data = json.dumps({"api_url": None}).encode()
+            data = json.dumps(OLD_INFO).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
@@ -502,7 +534,7 @@ OTHER = ":".join(["AB"] * 32)
 def test_unknown_cert_without_terminal_is_an_error(https_server):
     base, key, fingerprint = https_server
     with pytest.raises(glist.CliError) as e:
-        glist.Client(base).request("GET", "/info")
+        glist.Client(base).info()
     assert fingerprint in str(e.value) and f"--trust-cert {key}={fingerprint}" in str(e.value)
     assert glist.load_config() == {}
 
@@ -511,7 +543,7 @@ def test_trusting_at_the_prompt_saves_the_pin(https_server, monkeypatch):
     base, key, fingerprint = https_server
     glist.save_config({"author": "Jan"})
     stderr = answer_prompt(monkeypatch, "y")
-    assert glist.Client(base).request("GET", "/info") == {"api_url": None}
+    assert glist.Client(base).info() == OLD_INFO
     assert "does not trust" in stderr.getvalue() and fingerprint in stderr.getvalue()
     assert glist.load_config() == {"author": "Jan", "certs": {key: fingerprint}}
 
@@ -520,28 +552,28 @@ def test_declined_prompt_saves_nothing(https_server, monkeypatch):
     base, _, _ = https_server
     answer_prompt(monkeypatch, "")
     with pytest.raises(glist.CliError):
-        glist.fetch_info(base)
+        glist.Client(base).info()
     assert glist.load_config() == {}
 
 
 def test_matching_pin_needs_no_prompt(https_server, monkeypatch):
     base, key, fingerprint = https_server
     glist.save_config({"certs": {key: fingerprint}})
-    assert glist.fetch_info(base) == {"api_url": None}
+    assert glist.Client(base).info() == OLD_INFO
 
     # Checked once per process: later requests connect pinned right away.
     def no_fetch(*args, **kwargs):
         raise AssertionError("certificate fetched again")
 
     monkeypatch.setattr(ssl, "get_server_certificate", no_fetch)
-    assert glist.Client(base).request("GET", "/info") == {"api_url": None}
+    assert glist.Client(base).info() == OLD_INFO
 
 
 def test_pinned_connection_rejects_another_cert(https_server):
     base, key, _ = https_server
     glist.PINNED_OK[key] = OTHER
     with pytest.raises(glist.CliError) as e:
-        glist.Client(base).request("GET", "/info")
+        glist.Client(base).info()
     assert "not the trusted one" in str(e.value)
     assert key not in glist.PINNED_OK
 
@@ -550,7 +582,7 @@ def test_changed_cert_without_terminal_is_an_error(https_server):
     base, key, fingerprint = https_server
     glist.save_config({"certs": {key: OTHER}})
     with pytest.raises(glist.CliError) as e:
-        glist.Client(base).request("GET", "/info")
+        glist.Client(base).info()
     assert "CHANGED" in str(e.value) and OTHER in str(e.value) and fingerprint in str(e.value)
     assert glist.load_config()["certs"] == {key: OTHER}
 
@@ -559,7 +591,7 @@ def test_changed_cert_warns_and_replaces_the_pin(https_server, monkeypatch):
     base, key, fingerprint = https_server
     glist.save_config({"certs": {key: OTHER}})
     stderr = answer_prompt(monkeypatch, "yes")
-    assert glist.Client(base).request("GET", "/info") == {"api_url": None}
+    assert glist.Client(base).info() == OLD_INFO
     assert "WARNING" in stderr.getvalue() and OTHER in stderr.getvalue()
     assert glist.load_config()["certs"] == {key: fingerprint}
 
@@ -570,7 +602,7 @@ def test_config_trust_and_untrust_cert(https_server, capsys):
     assert run_glist(capsys, "config", "--trust-cert", f"{key}={plain}")[0] == 0
     code, out, _ = run_glist(capsys, "config")
     assert code == 0 and json.loads(out[out.index("{"):])["certs"] == {key: fingerprint}
-    assert glist.Client(base).request("GET", "/info") == {"api_url": None}
+    assert glist.Client(base).info() == OLD_INFO
 
     assert run_glist(capsys, "config", "--untrust-cert", key)[0] == 0
     assert glist.load_config() == {}

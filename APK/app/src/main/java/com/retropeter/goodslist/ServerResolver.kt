@@ -9,17 +9,18 @@ internal class ServerResolver(private val host: FlowHost, private val store: App
     suspend fun resolve(input: String): String =
         probe(ShareLinks.serverCandidates(input) ?: throw IllegalArgumentException("Invalid server"))
 
-    /** The current server or the only candidate: used without a probe. */
+    /** A server already in use: taken without a probe, so it works offline too. */
     fun known(candidates: List<String>): String? =
-        candidates.firstOrNull { it == store.apiUrl } ?: candidates.singleOrNull()
+        candidates.firstOrNull { it == store.apiUrl || it == store.defaultApiUrl }
 
     /**
      * The server among [candidates] (see [ShareLinks.serverCandidates]):
-     * [known], else the first that answers GET /info - `https://` before
+     * [known], else the first that is a GoodsList server - `https://` before
      * `http://`. A candidate that stays silent for [PROBE_TIMEOUT_MS] counts
      * as failed, so a dropped https port does not hold up http for long.
-     * Throws the first failure; an untrusted certificate at once, as it is
-     * never a reason to fall back to http.
+     * Throws the first failure, but rather "not a GoodsList server" than "no
+     * answer"; an untrusted certificate at once, as it is never a reason to
+     * fall back to http.
      */
     suspend fun probe(candidates: List<String>): String {
         known(candidates)?.let { return it }
@@ -31,29 +32,15 @@ internal class ServerResolver(private val host: FlowHost, private val store: App
                 return candidate
             }) { e ->
                 if (e.toAppError() is AppError.UntrustedCertificate) throw e
-                if (failure == null) failure = e
+                if (failure == null || (e is NotGoodsListException && failure !is NotGoodsListException)) failure = e
             }
         }
         throw failure ?: IllegalArgumentException("Invalid server")
     }
 
-    /**
-     * `GET <base>/info` of a foreign share link: its api_url, else the base
-     * itself - also when /info is missing (404), unreachable or not our
-     * JSON (a share host that is not an API). Other HTTP errors stay errors.
-     */
-    suspend fun lookupApiUrl(base: String): String {
-        val info = tryOrElse({
-            host.withClient(base, null) { it.info() }
-        }) { e ->
-            when (val error = e.toAppError()) {
-                is AppError.Unreachable, AppError.InvalidResponse, AppError.ListNotFound -> return base
-                is AppError.Http -> if (error.status == 404) return base else throw e
-                else -> throw e
-            }
-        }
-        return info.apiUrl?.let(ShareLinks::httpUrl) ?: base
-    }
+    /** The API URL a share link's server announces, else [base] itself. */
+    suspend fun lookupApiUrl(base: String): String =
+        host.withClient(base, null) { it.info() }.apiUrl?.let(ShareLinks::httpUrl) ?: base
 
     /** API URL of [target] + its list (proves the code exists). */
     suspend fun resolve(target: JoinTarget): Pair<String, ListResponse> {

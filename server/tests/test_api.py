@@ -61,7 +61,8 @@ async def test_healthz(client):
 async def test_info_defaults(client):
     r = await client.get("/info")
     body = r.json()
-    assert set(body) == {"version", "api_url", "share_url", "privacy", "words_hash"}
+    assert set(body) == {"name", "version", "api_url", "share_url", "privacy", "words_hash"}
+    assert body["name"] == "GoodsList"
     assert isinstance(body["version"], str) and body["version"]
     assert body["api_url"] is None and body["share_url"] is None
     assert body["privacy"] == {"hash": Privacy.load(client.app.state.ctx.settings).hash}

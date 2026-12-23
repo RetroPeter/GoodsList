@@ -64,6 +64,8 @@ data class NamePayload(val name: String)
 /** GET /info (no list code needed). */
 @Serializable
 data class ServerInfo(
+    /** "GoodsList"; servers up to 1.5.5 do not send it. */
+    val name: String? = null,
     val version: String? = null,
     /** Public API URL when the server knows it; null = the URL the client used. */
     @SerialName("api_url") val apiUrl: String? = null,
@@ -73,7 +75,11 @@ data class ServerInfo(
     val privacy: PrivacyInfo? = null,
     /** Changes with the word list (GET /words). */
     @SerialName("words_hash") val wordsHash: String? = null,
-)
+) {
+    /** Servers without a name are known by the word list only GoodsList announces. */
+    val isGoodsList: Boolean
+        get() = if (name != null) name == "GoodsList" else version != null && wordsHash != null
+}
 
 /** A word the server knows, for autocompletion. */
 @Serializable
