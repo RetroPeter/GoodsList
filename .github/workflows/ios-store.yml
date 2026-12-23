@@ -1,15 +1,10 @@
 name: iOS-Store
 
-# Signed IPA for the App Store; runs only by hand ("Run workflow").
-# Optionally uploads straight to TestFlight; the IPA is always kept as a download too.
+# Release tag vX.Y.Z -> signed IPA, uploaded to TestFlight and kept as a download.
 # Build number = run number of this workflow.
 on:
-  workflow_dispatch:
-    inputs:
-      testflight:
-        description: "Upload straight to TestFlight"
-        type: boolean
-        default: true
+  push:
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -125,7 +120,6 @@ jobs:
           name: GoodsList-iOS-Store
           path: iOS/GoodsList-*.ipa
       - name: Upload to TestFlight
-        if: inputs.testflight
         uses: apple-actions/upload-testflight-build@665328adbecbc3ad929d3da710696d928b8a7ba9 # v5.9.0
         with:
           app-path: iOS/${{ steps.build.outputs.ipa }}

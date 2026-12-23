@@ -1,14 +1,11 @@
 name: Docker image
 
-# Push to main      -> ghcr.io/retropeter/goodslist:edge
-# Tag vX.Y.Z        -> :X.Y.Z and :latest
+# Tag vX.Y.Z -> ghcr.io/retropeter/goodslist:X.Y.Z and :latest
 # Tag vX.Y.Z-alpha.N (pre-release) -> :X.Y.Z-alpha.N (never :latest)
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,7 +28,6 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=edge,branch=main
             type=semver,pattern={{version}}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:

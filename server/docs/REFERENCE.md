@@ -538,7 +538,6 @@ warning. Without a terminal (scripts, cron) `glist` refuses and prints the
 
 | Trigger | Image tags |
 |---|---|
-| Push to `main` | `:edge` |
 | Stable tag `vX.Y.Z` | `:X.Y.Z` + `:latest` |
 | Pre-release tag `vX.Y.Z-alpha.N` / `-beta.N` | `:X.Y.Z-alpha.N` (no `:latest`) |
 
@@ -548,10 +547,14 @@ warning. Without a terminal (scripts, cron) `glist` refuses and prints the
   must match `version` in `homeassistant/config.yaml`.
 - `.github/workflows/android.yml` builds the signed APK for a release tag
   `vX.Y.Z` and attaches it to that release (see `APK/README.md`).
+- `.github/workflows/ios-store.yml` builds the signed IPA for a release tag
+  `vX.Y.Z` and uploads it to TestFlight (see `iOS/README.md`).
+- Pushes to `main` only run checks: the tests above, plus lint, tests and a
+  build without signing when `APK/` or `iOS/` changed. Nothing is published.
 
 Release: publish a GitHub release with a new tag `vX.Y.Z` (or
 `git tag v1.0.0 && git push origin v1.0.0`). That one tag builds the server
-image, the add-on image and the signed APK. Keep all versions in step first:
+image, the add-on image, the signed APK and the TestFlight build. Keep all versions in step first:
 `server/app/version.py`, `server/cli/glist`, `homeassistant/config.yaml` (+
 `CHANGELOG.md`), `APK/app/version.properties`, iOS `MARKETING_VERSION`. The first time, set the
 package to **public** under GitHub → your profile → Packages →

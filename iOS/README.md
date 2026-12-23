@@ -28,7 +28,7 @@ On the first screen enter the address of your server (for example `https://list.
 
 ### App Store build
 
-The workflow **iOS-Store** (`.github/workflows/ios-store.yml`, started by hand) builds a signed IPA and can upload it to TestFlight. It needs these repository secrets: `APPLE_DIST_CERT_P12_BASE64` and `APPLE_DIST_CERT_PASSWORD` (Apple Distribution certificate), `APPSTORE_API_KEY_P8`, `APPSTORE_KEY_ID` and `APPSTORE_ISSUER_ID` (App Store Connect API key), `APPLE_TEAM_ID`. An App Store provisioning profile for the bundle identifier must exist; the workflow downloads it.
+The workflow **iOS-Store** (`.github/workflows/ios-store.yml`) builds a signed IPA for every release tag `vX.Y.Z` and uploads it to TestFlight. It needs these repository secrets: `APPLE_DIST_CERT_P12_BASE64` and `APPLE_DIST_CERT_PASSWORD` (Apple Distribution certificate), `APPSTORE_API_KEY_P8`, `APPSTORE_KEY_ID` and `APPSTORE_ISSUER_ID` (App Store Connect API key), `APPLE_TEAM_ID`. An App Store provisioning profile for the bundle identifier must exist; the workflow downloads it.
 
 ## Notes
 
