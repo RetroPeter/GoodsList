@@ -1,4 +1,5 @@
 name: iOS-Store
+run-name: iOS-Store ${{ github.ref_name }}
 
 # Release tag vX.Y.Z -> signed IPA, uploaded to TestFlight and kept as a download.
 # Build number = run number of this workflow.

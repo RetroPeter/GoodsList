@@ -1,4 +1,5 @@
 name: iOS build
+run-name: iOS build check (${{ github.ref_name }})
 
 on:
   push:
