@@ -20,6 +20,10 @@ Items are referenced by id (`glist ls` shows it) or by text: an exact
 (case-insensitive) match wins, otherwise a unique match at the start of
 a word (`tom` -> Tomaten, `paprika` -> rote Paprika).
 
+Plain http is only used on the local network (private addresses, `.local`
+names and the like), every other server needs https: the list code would
+travel unencrypted otherwise.
+
 An https server whose certificate the system does not trust (e.g.
 self-signed) is trusted on first use: glist shows the SHA-256 fingerprint
 of the certificate, asks, and stores it as a pin under "certs" in the
@@ -37,6 +41,7 @@ import argparse
 import collections
 import hashlib
 import http.client
+import ipaddress
 import json
 import os
 import re
@@ -48,7 +53,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.5.4"
+VERSION = "1.5.5"
 LIST_HEADER = "X-GoodsList-List"
 TIMEOUT = 15
 # The server holds /events up to GOODSLIST_LONG_POLL_SECONDS (25 s by
@@ -151,6 +156,34 @@ def host_port(url: str) -> str:
     return f"{host}:{parts.port or 443}"
 
 
+# Same rule as in the apps: loopback, private and link-local ranges, CGNAT
+# (Tailscale), local suffixes and names without a dot. Never resolved.
+LOCAL_NETWORKS = [ipaddress.ip_network(n) for n in (
+    "10.0.0.0/8", "127.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16",
+    "100.64.0.0/10", "::1/128", "fc00::/7", "fe80::/10")]
+LOCAL_SUFFIXES = (".local", ".lan", ".home.arpa", ".internal")
+
+
+def is_local_host(host: str) -> bool:
+    """Whether plain http is acceptable for this host."""
+    host = host.lower().rstrip(".")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return bool(host) and ("." not in host or host.endswith(LOCAL_SUFFIXES))
+    return any(address in network for network in LOCAL_NETWORKS)
+
+
+class LocalHTTPHandler(urllib.request.HTTPHandler):
+    """Every plain http request, redirects included, passes here."""
+
+    def http_open(self, req):
+        host = urllib.parse.urlsplit(req.full_url).hostname or ""
+        if not is_local_host(host):
+            raise CliError(f"{host} needs https: plain http is only used on the local network")
+        return super().http_open(req)
+
+
 class PinnedConnection(http.client.HTTPSConnection):
     """HTTPS without CA and hostname checks that only talks to a server
     whose leaf certificate has the expected fingerprint."""
@@ -185,17 +218,17 @@ def is_cert_error(e: urllib.error.URLError) -> bool:
 
 
 def open_url(req: urllib.request.Request, timeout: float):
-    """urlopen with normal verification; an https certificate the system
+    """Open with normal verification; an https certificate the system
     rejects is accepted only as a pinned one (see trusted_fingerprint)."""
     key = host_port(req.full_url) if req.type == "https" else None
     if key not in PINNED_OK:
         try:
-            return urllib.request.urlopen(req, timeout=timeout)
+            return urllib.request.build_opener(LocalHTTPHandler).open(req, timeout=timeout)
         except urllib.error.URLError as e:
             if key is None or not is_cert_error(e):
                 raise
         PINNED_OK[key] = trusted_fingerprint(key)
-    opener = urllib.request.build_opener(PinnedHTTPSHandler(PINNED_OK[key]))
+    opener = urllib.request.build_opener(LocalHTTPHandler, PinnedHTTPSHandler(PINNED_OK[key]))
     try:
         return opener.open(req, timeout=timeout)
     except urllib.error.URLError as e:

@@ -490,6 +490,10 @@ the list). `--url` / `--code` / `--author` or `GLIST_URL` / `GLIST_CODE` /
 `GLIST_AUTHOR` override the file. There is no default server: `new` needs
 a URL from one of these, `join` takes it from the link.
 
+As in the apps, plain `http://` is only used on the local network (private
+addresses, Tailscale, names without a dot, `.local`, `.lan`, `.home.arpa`,
+`.internal`); every other server needs `https://`.
+
 | Command | Effect |
 |---|---|
 | `glist new NAME` | Create a list, store its code, print link + code |

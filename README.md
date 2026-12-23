@@ -88,7 +88,7 @@ hinzufügen (**⋮ → Repositories**) und **GoodsList** installieren. Optionen 
 
 | App | Voraussetzung | Preis |
 |---|---|---|
-| **Android** | Android 8.0 oder neuer | kostenlos, Google Play folgt in Kürze |
+| **Android** | Android 8.0 oder neuer | kostenlos, [APK beim neuesten Release](https://github.com/RetroPeter/GoodsList/releases/latest) |
 | **iPhone und iPad** | iOS 17 oder neuer | kostenlos, App Store folgt in Kürze |
 | **Browser** | jeder aktuelle Browser, als Web-App installierbar | kostenlos |
 

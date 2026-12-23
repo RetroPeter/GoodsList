@@ -48,8 +48,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // Google-encrypted dependency list in the APK signing block: some app stores
-    // reject it (unreadable blob), and it serves only the Play Console.
+    // Google-encrypted dependency list in the APK signing block: an unreadable
+    // blob that serves only Google's own store.
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false

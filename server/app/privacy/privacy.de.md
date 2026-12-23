@@ -21,14 +21,14 @@ kennen. Das ist der einzige Zweck der Verarbeitung.
 ## Welche Daten verarbeitet werden
 
 - **Inhalt der Liste:** der Name der Liste, die Texte der Einträge, die
-  Namen, die Nutzer als Verfasser eines Eintrags eintragen, ob ein Eintrag
-  abgehakt ist, und wann er hinzugefügt wurde. Was du in diese Felder
+  Mengen, die Namen, die Nutzer als Verfasser eines Eintrags eintragen, ob
+  ein Eintrag abgehakt ist, und wann er hinzugefügt wurde. Was du in diese Felder
   schreibst, entscheidest du – bitte trage keine sensiblen Informationen
   ein.
 - **Fotos**, die Nutzer an Einträge hängen (je höchstens {{MAX_PHOTO_MB}} MB),
-  und ein verkleinertes Vorschaubild davon. Die Android-App und der Webclient kodieren jedes
-  Foto vor dem Hochladen neu und entfernt dabei Metadaten wie Aufnahmeort,
-  Kameramodell und Aufnahmezeit; das Kommandozeilenprogramm entfernt sie
+  und ein verkleinertes Vorschaubild davon. Die Apps (Android und iOS) und der Webclient
+  kodieren jedes Foto vor dem Hochladen neu und entfernen dabei Metadaten wie
+  Aufnahmeort, Kameramodell und Aufnahmezeit; das Kommandozeilenprogramm entfernt sie
   ebenfalls und behält nur die Ausrichtung des Bildes. Fotos, die andere
   Programme hochladen, speichert der Server genau so, wie sie gesendet
   wurden.
@@ -56,7 +56,8 @@ Seite nicht an den Server gesendet. Bei Listenanfragen überträgt der
 Webclient ihn im Header `X-GoodsList-List`.
 
 Der Webclient speichert deinen gewählten Namen, Listencodes und Listennamen,
-die zuletzt ausgewählte Liste, Sprache, zuletzt verwendete Emojis und den
+die zuletzt ausgewählte Liste, Sprache, Darstellung (hell oder dunkel),
+zuletzt verwendete Emojis und den
 Stand gelesener Datenschutzhinweise im lokalen Browserspeicher. Diese Daten
 bleiben bis zum Verlassen der Liste oder Löschen der Website-Daten auf deinem
 Gerät; das Löschen von Website-Daten löscht keine Liste auf dem Server.
@@ -87,8 +88,10 @@ Verbindung möglich.
 
 ## Sicherheit – bitte lesen
 
-- Die Daten werden bei der Übertragung verschlüsselt (TLS/HTTPS), auf dem
-  Server aber **unverschlüsselt** gespeichert. Es gibt **keine
+- Bei der Übertragung sind die Daten nur verschlüsselt (TLS), wenn die
+  Adresse des Servers mit `https://` beginnt. Mit `http://`, zum Beispiel im
+  Heimnetz, sind sie es nicht. Auf dem Server liegen sie immer
+  **unverschlüsselt**. Es gibt **keine
   Ende-zu-Ende-Verschlüsselung**: Betreiber und Hoster können Inhalte und
   Fotos technisch lesen.
 - **Wer den Link oder den Code einer Liste hat, kann sie lesen und

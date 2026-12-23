@@ -61,7 +61,9 @@ def server():
             else:
                 body, status, ctype = json.dumps({"detail": "Not Found"}), 404, "application/json"
             data = body.encode()
-            self.send_response(status)
+            self.send_response(302 if scenario == "redirect" else status)
+            if scenario == "redirect":
+                self.send_header("Location", "http://list.example.org/info")
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -162,6 +164,39 @@ def test_info_with_bad_api_url_is_ignored(server, capsys, scenario):
     assert glist.resolve_join(f"{base}/{scenario}/#{CODE}", "x") == (f"{base}/{scenario}", NORM)
     err = capsys.readouterr().err
     assert "ignoring api_url" in err and f"{base}/{scenario}" in err
+
+
+# --- plain http only on the local network ------------------------------------
+
+
+@pytest.mark.parametrize("host", [
+    "localhost", "nas", "nas.local", "nas.lan", "x.home.arpa", "x.internal", "NAS.local.",
+    "127.0.0.1", "10.0.0.5", "172.16.0.1", "172.31.255.1", "192.168.1.10", "169.254.1.1",
+    "100.64.0.1", "::1", "fd00::1", "fe80::1",
+])
+def test_local_hosts(host):
+    assert glist.is_local_host(host)
+
+
+@pytest.mark.parametrize("host", [
+    "", "example.org", "local.example.org", "nas.fritz.box", "8.8.8.8", "172.32.0.1",
+    "100.128.0.1", "192.169.1.1", "2001:db8::1", "::",
+])
+def test_public_hosts(host):
+    assert not glist.is_local_host(host)
+
+
+def test_public_http_is_refused(capsys):
+    code, _, err = run_glist(capsys, "--url", "http://list.example.org", "--code", CODE, "ls")
+    assert code == 1 and "needs https" in err
+    with pytest.raises(glist.CliError, match="needs https"):
+        glist.resolve_join(f"http://list.example.org/#{CODE}", "x")
+
+
+def test_redirect_to_public_http_is_refused(server):
+    base, _ = server
+    with pytest.raises(glist.CliError, match="needs https"):
+        glist.Client(f"{base}/redirect", CODE).request("GET", "/info")
 
 
 # --- JPEG metadata stripping ------------------------------------------------

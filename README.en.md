@@ -84,7 +84,7 @@ store (**⋮ → Repositories**) and install **GoodsList**. Options and backups:
 
 | App | Requires | Price |
 |---|---|---|
-| **Android** | Android 8.0 or newer | free, Google Play coming soon |
+| **Android** | Android 8.0 or newer | free, [APK in the latest release](https://github.com/RetroPeter/GoodsList/releases/latest) |
 | **iPhone and iPad** | iOS 17 or newer | free, App Store coming soon |
 | **Browser** | any current browser, installable as a web app | free |
 

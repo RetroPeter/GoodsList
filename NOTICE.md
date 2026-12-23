@@ -14,10 +14,10 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
 without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 See the GNU Affero General Public License for more details.
 
-## Official store versions
+## Official app versions
 
-The author publishes the compiled Android and iOS apps free of charge in the Google Play
-Store and the Apple App Store. This does not change the rights the AGPL gives you for the
+The author publishes the compiled apps free of charge: the Android app with the releases of
+this repository, the iOS app in the Apple App Store. This does not change the rights the AGPL gives you for the
 source code: you may read, build, change and share it under its terms.
 
 ## Additional terms (AGPL-3.0, section 7)

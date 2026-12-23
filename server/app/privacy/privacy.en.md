@@ -20,13 +20,13 @@ That is the only purpose of the processing.
 
 ## Which data is processed
 
-- **List content:** the list name, the item texts, the names that users
+- **List content:** the list name, the item texts, the amounts, the names that users
   type in as the author of an item, whether an item is checked off, and the
   time an item was added. What you write into these fields is up to you –
   please do not enter sensitive information.
 - **Photos** that users attach to items (max. {{MAX_PHOTO_MB}} MB each), and
-  a small preview of each. The Android app and web client re-encode every photo before
-  uploading it, which removes metadata such as location, camera model and
+  a small preview of each. The apps (Android and iOS) and the web client re-encode every
+  photo before uploading it, which removes metadata such as location, camera model and
   time taken; the command line client removes it too and keeps only the
   image orientation. Photos uploaded by other clients are stored exactly as
   they were sent.
@@ -53,7 +53,7 @@ The browser client sends it in a header when accessing the list.
 ## Browser storage
 
 The web client stores your chosen author name, list codes and names, active
-list, language, recent emojis and the acknowledged privacy-notice version
+list, language, appearance (light or dark), recent emojis and the acknowledged privacy-notice version
 in local browser storage. These remain on your device until you leave the
 list or clear site data; clearing site data does not delete server lists.
 Public application files and word suggestions may be cached locally. List
@@ -83,8 +83,9 @@ possible.
 
 ## Security – please read
 
-- Data is encrypted in transit (TLS/HTTPS) but stored **unencrypted** on
-  the server. There is **no end-to-end encryption**: the operator and the
+- Data is only encrypted in transit (TLS) when the address of the server
+  starts with `https://`. With `http://`, for example on a home network, it
+  is not. On the server it is always stored **unencrypted**. There is **no end-to-end encryption**: the operator and the
   hosting provider can technically read list contents and photos.
 - **Anyone who has the link or the code of a list can read and change it.**
   Only share it with people who should have access.

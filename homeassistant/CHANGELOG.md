@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.5
+
+- The server's privacy notice is more precise (amounts, photos from the iOS app, appearance, encryption only with https). Apps and web interface show it once more.
+- Command line client `glist`: plain http only on the local network, every other server needs https.
+
 ## 1.5.4
 
 - iOS: Fixed a crash when opening the share window on the iPad. Errors while creating a link for several lists now appear in the share window itself.

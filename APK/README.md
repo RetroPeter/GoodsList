@@ -12,7 +12,7 @@ Android app for your own [GoodsList server](https://github.com/RetroPeter/GoodsL
 
 ## Install
 
-1. Get the app from the Google Play Store (free; store link: see the main project page, release coming soon). Or build it yourself, see [Build from source](#build-from-source).
+1. Download `GoodsList-<version>.apk` from the [latest release](https://github.com/RetroPeter/GoodsList/releases/latest) (free, signed; `SHA256SUMS` holds the checksum) and open it on your phone. Android asks once whether your browser may install apps. New versions are published there too: install them over the old one, your lists stay. Or build the app yourself, see [Build from source](#build-from-source).
 2. Start the app, enter the address of your server (e.g. `list.example.org` or `192.168.1.10:8080`) and your name, then create or join a list.
 
 There is no public default server: you run the server yourself, see the [quick start](https://github.com/RetroPeter/GoodsList#quick-start).
