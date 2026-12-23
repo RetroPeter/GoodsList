@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.7
+
+- iOS: Items can be moved to another list, with undo, as on the web and on Android.
+- iOS: A deleted item can be brought back with undo. Remembered photos can be renamed, and remembered or forgotten while editing an item; items with a photo but no text can be edited.
+- iOS: Links ask before joining; a link for several lists lets you choose. Lists on several servers work side by side.
+- iOS: The server's privacy notice appears on first use and after every change. A self-signed certificate in the local network can be trusted after checking its fingerprint.
+- iOS: Amounts are kept in lists without a server; editing an item no longer replaces an emoji you chose yourself.
+- Apps and `glist`: A list code is never passed on when a server redirects to another address. The iOS app also checks the server again after every network change.
+- iOS: Saved lists and their encryption key are never overwritten while the keychain cannot be read.
+- More than 50 items at once are refused with a message instead of being cut off silently; invalid characters no longer cause a server error.
+
 ## 1.5.6
 
 - The server names itself "GoodsList" in `/info`. The apps and the command line client `glist` check this before they send a list code; at any other server they say "This is not a GoodsList server." and send nothing. Servers up to 1.5.5 are still recognized.

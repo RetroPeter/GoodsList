@@ -21,8 +21,7 @@ struct RootView: View {
         .environment(\.locale, Locale(identifier: language))
         // Rebuilt on a language change: texts made with loc() follow too.
         .id(language)
-        .errorAlert()
-        .uploadOffer()
+        .dialogHost()
     }
 }
 
@@ -136,11 +135,35 @@ struct BorderField: View {
     }
 }
 
+/// Server of a new or joined list.
+struct ServerField: View {
+    @Binding var address: String
+
+    var body: some View {
+        Section {
+            TextField("https://liste.example.org", text: $address)
+                .textInputAutocapitalization(.never)
+                .keyboardType(.URL)
+                .autocorrectionDisabled()
+                .accessibilityLabel("Server")
+        } header: {
+            Text("Server")
+        } footer: {
+            Text("Ohne http(s):// probiert die App zuerst https, dann http.")
+        }
+    }
+}
+
 /// Join with a code, a share link, a bundle link or a goodslist:// link.
 struct JoinSheet: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var input = ""
+    @State private var server = ""
+    @State private var closing = false
+
+    /// A link names its server, a plain code does not.
+    private var namesServer: Bool { Links.parse(input)?.server != nil }
 
     var body: some View {
         NavigationStack {
@@ -156,17 +179,15 @@ struct JoinSheet: View {
                         Label("Aus Zwischenablage einfügen", systemImage: "doc.on.clipboard")
                     }
                 } footer: {
-                    Text("Ein Einladungslink enthält den Server. Bei einem reinen Code wird der Server verwendet, den du zuvor eingetragen hast. Ein Bündel-Link fügt mehrere Listen auf einmal hinzu.")
+                    Text("Ein Einladungslink enthält den Server, ein reiner Code braucht ihn dazu. Ein Link für mehrere Listen fragt, welche du hinzufügen willst.")
                 }
+                if !namesServer { ServerField(address: $server) }
                 Section {
                     Button("Beitreten") {
-                        let text = input
-                        Task {
-                            await model.join(input: text)
-                            if model.errorMessage == nil { dismiss() }
-                        }
+                        let text = input, address = server
+                        Task { await model.join(input: text, server: address) }
                     }
-                    .disabled(input.trimmed.isEmpty || model.isBusy)
+                    .disabled(input.trimmed.isEmpty || model.isBusy || (!namesServer && server.trimmed.isEmpty))
                 }
             }
             .navigationTitle("Beitreten")
@@ -176,7 +197,12 @@ struct JoinSheet: View {
                     Button("Schließen") { dismiss() }
                 }
             }
-            .errorAlert()
+            .onAppear { if server.isEmpty { server = model.suggestedServer } }
+            .onChange(of: model.joinCount) {
+                closing = true
+                dismiss()
+            }
+            .dialogHost(closing: closing)
         }
         .presentationDetents([.medium, .large])
     }
@@ -187,6 +213,11 @@ struct NewListSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var local = false
+    @State private var server = ""
+    @State private var closing = false
+
+    /// Without a server every new list stays on this device.
+    private var onServer: Bool { model.hasServer && !local }
 
     var body: some View {
         NavigationStack {
@@ -194,26 +225,23 @@ struct NewListSheet: View {
                 Section("Name der neuen Liste") {
                     TextField("z. B. Wochenende", text: $name)
                 }
-                // Without a server every new list stays on this device.
                 if model.hasServer {
                     Section {
                         Toggle("Nur auf diesem iPhone (ohne Server)", isOn: $local)
                     }
                 }
+                if onServer { ServerField(address: $server) }
                 Section {
                     Button("Liste erstellen") {
-                        let title = name
-                        if local || !model.hasServer {
+                        let title = name, address = server
+                        guard onServer else {
                             model.createLocalList(name: title)
                             dismiss()
                             return
                         }
-                        Task {
-                            await model.createList(name: title)
-                            if model.errorMessage == nil { dismiss() }
-                        }
+                        Task { await model.createList(name: title, server: address) }
                     }
-                    .disabled(name.trimmed.isEmpty || model.isBusy)
+                    .disabled(name.trimmed.isEmpty || model.isBusy || (onServer && server.trimmed.isEmpty))
                 }
             }
             .navigationTitle("Neue Liste")
@@ -223,8 +251,13 @@ struct NewListSheet: View {
                     Button("Schließen") { dismiss() }
                 }
             }
-            .errorAlert()
+            .onAppear { if server.isEmpty { server = model.suggestedServer } }
+            .onChange(of: model.joinCount) {
+                closing = true
+                dismiss()
+            }
+            .dialogHost(closing: closing)
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 }

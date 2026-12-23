@@ -46,20 +46,14 @@ struct AboutView: View {
         .task { privacy = await model.privacyText() }
         .sheet(isPresented: $showPrivacy) {
             NavigationStack {
-                ScrollView {
-                    Text(privacyText)
-                        .padding(20)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .background(Palette.background.ignoresSafeArea())
-                .navigationTitle("Datenschutz")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Fertig") { showPrivacy = false }
+                PrivacyText(markdown: privacy ?? "")
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Fertig") { showPrivacy = false }
+                        }
                     }
-                }
             }
+            .dialogHost()
         }
     }
 
@@ -119,13 +113,6 @@ struct AboutView: View {
                 .font(.sans(.subheadline, .semibold))
                 .foregroundStyle(Palette.accentText)
         }
-    }
-
-    /// Markdown with headings shown as plain lines; bold, links and paragraphs stay.
-    private var privacyText: AttributedString {
-        let text = (privacy ?? "").replacingOccurrences(of: #"(?m)^#+\s*"#, with: "", options: .regularExpression)
-        return (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(text)
     }
 
     private var version: String {

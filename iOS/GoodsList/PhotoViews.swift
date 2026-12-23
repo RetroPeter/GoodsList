@@ -69,6 +69,7 @@ struct FullPhotoView: View {
                 failed = image == nil
             }
         }
+        .dialogHost()
     }
 }
 
@@ -185,11 +186,12 @@ struct PhotoAddSheet: View {
             .fullScreenCover(isPresented: $showCamera) {
                 CameraPicker(image: $image, isPresented: $showCamera)
                     .ignoresSafeArea()
+                    .dialogHost()
             }
             .sheet(isPresented: $showEmoji) {
                 EmojiPickerSheet { emoji in caption += emoji }
             }
-            .errorAlert()
+            .dialogHost()
         }
     }
 
@@ -224,6 +226,9 @@ struct LibrarySheet: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var viewing: String?
+    @State private var renaming: RememberedPhoto?
+    @State private var label = ""
+    @State private var forgetting: RememberedPhoto?
 
     var body: some View {
         NavigationStack {
@@ -249,13 +254,19 @@ struct LibrarySheet: View {
                         }
                         .buttonStyle(.borderless)
                         .disabled(model.isBusy)
+                        Menu {
+                            Button { rename(photo) } label: { Label("Foto umbenennen", systemImage: "pencil") }
+                            Button(role: .destructive) { forgetting = photo } label: { Label("Foto vergessen", systemImage: "trash") }
+                        } label: {
+                            Image(systemName: "ellipsis.circle").frame(width: 36, height: 40)
+                        }
+                        .accessibilityLabel("Weitere Aktionen")
                     }
                     .swipeActions {
-                        Button(role: .destructive) {
-                            Task { await model.forget(photo) }
-                        } label: {
-                            Label("Vergessen", systemImage: "trash")
-                        }
+                        // Not destructive: the row stays until the question is answered.
+                        Button { forgetting = photo } label: { Label("Vergessen", systemImage: "trash") }
+                            .tint(.red)
+                        Button { rename(photo) } label: { Label("Umbenennen", systemImage: "pencil") }
                     }
                 }
             }
@@ -272,8 +283,29 @@ struct LibrarySheet: View {
             )) { photo in
                 FullPhotoView(name: photo.name)
             }
-            .errorAlert()
+            .alert("Foto umbenennen", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { photo in
+                TextField("Name", text: $label)
+                Button("Abbrechen", role: .cancel) {}
+                Button("Speichern") {
+                    let name = label
+                    Task { await model.rename(photo, to: name) }
+                }
+            } message: { _ in
+                Text("Artikel auf der Liste mit diesem Foto heißen dann auch so.")
+            }
+            .alert("Foto vergessen?", isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }), presenting: forgetting) { photo in
+                Button("Abbrechen", role: .cancel) {}
+                Button("Vergessen", role: .destructive) { Task { await model.forget(photo) } }
+            } message: { photo in
+                Text(loc("„%@“ wird nicht mehr vorgeschlagen. Artikel auf der Liste behalten ihr Foto.", photo.label))
+            }
+            .dialogHost()
         }
+    }
+
+    private func rename(_ photo: RememberedPhoto) {
+        label = photo.label
+        renaming = photo
     }
 }
 

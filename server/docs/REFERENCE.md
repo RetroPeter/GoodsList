@@ -144,7 +144,8 @@ The apps and the CLI send the list code, texts and photos only after
 `GET /info` was answered by a GoodsList server (`version` and `words_hash`
 are there; a `name`, if sent, is `GoodsList`). Any other answer – HTML, 404,
 other JSON – ends with "This is not a GoodsList server."; nothing else is
-sent and the address is not saved.
+sent and the address is not saved. Redirects are followed only on the same
+address or from http to https.
 
 ### Moving items between lists
 
@@ -169,7 +170,7 @@ cleanup cycle. Undo rejects intervening changes rather than overwriting them.
 
 ## Bulk mode
 
-`Tomaten, Käse, Milch` (also `;` or newlines) creates 3 items:
+`Tomaten, Käse, Milch` (also `;` or newlines, at most 50 at once) creates 3 items:
 
 - 🍅 Tomaten
 - 🧀 Käse

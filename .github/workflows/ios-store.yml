@@ -22,6 +22,11 @@ jobs:
         working-directory: iOS
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tag matches the project version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' GoodsList.xcodeproj/project.pbxproj | sort -u)"
+          test "$tag" = "$version" || { echo "::error::Tag $tag does not match MARKETING_VERSION $version"; exit 1; }
       - name: Check secrets
         env:
           APPLE_DIST_CERT_P12_BASE64: ${{ secrets.APPLE_DIST_CERT_P12_BASE64 }}

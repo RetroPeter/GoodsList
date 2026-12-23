@@ -1,8 +1,12 @@
 """Request bodies."""
 
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+# Ids beyond this do not fit into the database.
+RowId = Annotated[int, Field(ge=0, le=2**63 - 1)]
 
 
 class NameIn(BaseModel):
@@ -19,7 +23,7 @@ class AddIn(BaseModel):
     # Optional: who added the items (PATCH keeps it, it names the creator).
     author: str | None = None
     # An existing photo of this list: one more item with it.
-    photo_id: int | None = None
+    photo_id: RowId | None = None
     # One item with exactly this text (undo, moving a list): no splitting on commas.
     single: bool = False
     # Optional amount ("2 kg", "1 Bund"). With an amount the text is one item.
@@ -38,7 +42,7 @@ class PatchIn(BaseModel):
 
 class MoveIn(BaseModel):
     # The item to follow; null or missing = to the top.
-    after: int | None = None
+    after: RowId | None = None
 
 
 class TransferPhotoIn(BaseModel):

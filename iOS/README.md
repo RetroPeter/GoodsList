@@ -7,15 +7,17 @@ Native iOS app (SwiftUI, iOS 17+) for your own [GoodsList server](https://github
 ## Features
 
 - Items as cards: tap to check off, pencil to edit, trash to delete, ≡ to drag into your own order (shared with everyone on the list); swipe gestures can be switched off in the settings
-- Several lists on one server, switch between them in the app; *Leave and delete list* removes a list for everyone (cannot be undone)
-- Join with a code, a share link, or a `goodslist://` link (opens the app directly)
+- Several lists, also on several servers, switch between them in the app; *Leave and delete list* removes a list for everyone (cannot be undone)
+- Move items to another list with the pencil, photos included; *Undo* brings them back, also after deleting an item
+- Join with a code, a share link, or a `goodslist://` link (opens the app directly); the app asks before joining and lets you choose from a link for several lists
 - Share several lists at once with one bundle link
 - Live sync: changes appear on all devices immediately
-- Photos from camera or library (stripped of location data), remembered photos
+- Photos from camera or library (stripped of location data), remembered photos that can be renamed, kept or forgotten later
 - Emoji picker and word suggestions while typing
 - Works offline: check off, add, edit, delete and reorder items, rename the list and take photos without a connection. Changes and photos are kept in an encrypted local cache and synced automatically once the server is reachable again
 - Works without a server: “Use without a server” keeps lists on the iPhone only; once a server is set in the settings, they can be moved there with all items and photos (the app asks first). Such lists are not part of any backup: deleting the app or switching phones loses them
 - Language follows the device: German on German-language devices (also Austria and Switzerland), English everywhere else. The app is called Einkaufsliste in German and GoodsList otherwise
+- Shows the privacy notice of the server on first use and after every change
 - Free: no ads, no tracking, no in-app purchases
 
 ## Build and run
@@ -33,7 +35,8 @@ The workflow **iOS-Store** (`.github/workflows/ios-store.yml`) builds a signed I
 ## Notes
 
 - The app only talks to the server you enter. There is no default server.
-- A server address from a share link is only adopted while no list is joined yet; to switch servers, leave all lists first (Settings → Leave list).
+- Every list keeps its server. The server in the settings is the default for new lists.
+- Self-signed certificates: in the local network (private IP addresses, `*.local`, names without a dot) the app shows the fingerprint and asks whether to trust it. iOS does not allow this for other names; they need a certificate that iOS trusts.
 
 ## License
 

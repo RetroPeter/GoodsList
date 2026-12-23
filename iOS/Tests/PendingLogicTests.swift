@@ -20,6 +20,25 @@ final class PendingLogicTests: XCTestCase {
         XCTAssertEqual(ops, [.add(clientId: -1, text: "Apples, red", author: "Pat", done: true, whole: true, amount: nil)])
     }
 
+    func testALocalListKeepsAmounts() {
+        let ops = PendingLogic.enqueueAdd([], text: "Flour", amount: "2 kg", author: "Pat", newId: { -1 })
+        let first = LocalLists.commit(snapshot(), ops)
+        XCTAssertEqual(first.items.map(\.amount), ["2 kg"])
+        let second = LocalLists.commit(first, [.add(clientId: -1, text: "Milk", author: "Pat", done: false, whole: nil, amount: nil)])
+        XCTAssertEqual(second.items.map(\.amount), ["2 kg", nil])
+        XCTAssertEqual(second.items.map(\.id), [1, 2])
+    }
+
+    func testChangingOnlyTheAmountKeepsTheEmoji() {
+        var pizza = item(5, "Pizza")
+        pizza.emoji = "🎉"
+        let ops = PendingLogic.enqueueEdit([], id: 5, text: pizza.changedText(" Pizza "), amount: "2")
+        let view = PendingLogic.apply(snapshot([pizza]), ops, emojiOf: { _ in "🍕" })
+        XCTAssertEqual(view.items.map(\.displayText), ["🎉 Pizza"])
+        XCTAssertEqual(view.items.map(\.amount), ["2"])
+        XCTAssertEqual(pizza.changedText("Pasta"), "Pasta")
+    }
+
     func testDeletingAnUnsentRememberedPhotoKeepsOnlyThePhoto() {
         let ops: [PendingOp] = [.addPhoto(clientId: -6, photo: cheese, text: "Cheese", author: "Pat", remember: true, done: false, amount: nil)]
         XCTAssertEqual(PendingLogic.enqueueDelete(ops, id: -6), [.rememberPhoto(photo: cheese, label: "Cheese")])
@@ -29,10 +48,10 @@ final class PendingLogicTests: XCTestCase {
     }
 
     func testChangesFollowTheServerIdOfTheirItem() {
-        let ops: [PendingOp] = [.setDone(id: -1, done: true), .edit(id: -1, text: "Pears", amount: nil), .move(id: 3, after: -1), .delete(id: 2)]
+        let ops: [PendingOp] = [.setDone(id: -1, done: true), .edit(id: -1, text: "Pears", amount: nil, persist: nil), .move(id: 3, after: -1), .delete(id: 2)]
         XCTAssertEqual(
             PendingLogic.remap(ops, from: -1, to: 9),
-            [.setDone(id: 9, done: true), .edit(id: 9, text: "Pears", amount: nil), .move(id: 3, after: 9), .delete(id: 2)]
+            [.setDone(id: 9, done: true), .edit(id: 9, text: "Pears", amount: nil, persist: nil), .move(id: 3, after: 9), .delete(id: 2)]
         )
         // Skipped by the server (duplicate): its changes go too.
         XCTAssertEqual(PendingLogic.remap(ops, from: -1, to: nil), [.delete(id: 2)])
@@ -66,6 +85,126 @@ final class PendingLogicTests: XCTestCase {
         XCTAssertEqual(photo.name, "local-2")
         XCTAssertEqual(label, "Bread")
         XCTAssertEqual(ops.count, 2)
+    }
+
+    // MARK: - Remembered photos and undo
+
+    private let bread = ItemPhoto(id: 7, name: "bread.jpg", thumb: true)
+
+    private func photoItem(_ id: Int, _ text: String, _ photo: ItemPhoto, done: Bool = false) -> ShoppingItem {
+        ShoppingItem(id: id, text: text, emoji: nil, createdAt: nil, author: "Pat", done: done, photo: photo, amount: "2 kg")
+    }
+
+    func testAPhotoItemWithoutATextCanBeEdited() {
+        let item = photoItem(3, "", bread)
+        let ops = PendingLogic.enqueueEdit([], id: 3, text: item.changedText(""), amount: "3 kg")
+        XCTAssertEqual(ops, [.edit(id: 3, text: nil, amount: "3 kg", persist: nil)])
+        XCTAssertEqual(PendingLogic.apply(snapshot([item]), ops).items.map(\.amount), ["3 kg"])
+        XCTAssertEqual(PendingLogic.enqueueEdit([], id: 3, text: nil), [])
+    }
+
+    func testRememberingAndForgettingAPhotoWhileEditing() {
+        let item = photoItem(3, "Bread", bread)
+        var ops = PendingLogic.enqueueEdit([], id: 3, text: nil, persist: true)
+        var view = PendingLogic.apply(snapshot([item]), ops)
+        XCTAssertEqual(view.photos.map(\.label), ["Bread"])
+        // Later edits of the item keep what was set before.
+        ops = PendingLogic.enqueueEdit(ops, id: 3, text: "Rye bread")
+        XCTAssertEqual(ops, [.edit(id: 3, text: "Rye bread", amount: nil, persist: true)])
+        view = PendingLogic.apply(view, PendingLogic.enqueueEdit([], id: 3, text: nil, persist: false))
+        XCTAssertTrue(view.photos.isEmpty)
+        XCTAssertEqual(view.items.map(\.photo?.id), [7])
+    }
+
+    func testAPhotoRememberedWhileEditingStaysWhenTheItemGoes() {
+        let edited = PendingLogic.enqueueEdit([], id: 3, text: nil, persist: true)
+        let ops = PendingLogic.enqueueDelete(edited, id: 3)
+        XCTAssertEqual(ops, edited + [.delete(id: 3)])
+        let view = PendingLogic.apply(snapshot([photoItem(3, "Bread", bread)]), ops)
+        XCTAssertTrue(view.items.isEmpty)
+        XCTAssertEqual(view.photos.map(\.label), ["Bread"])
+        XCTAssertEqual(PendingLogic.enqueueDelete(PendingLogic.enqueueEdit([], id: 3, text: "Rye"), id: 3), [.delete(id: 3)])
+    }
+
+    func testRenamingARememberedPhotoRenamesItsItems() {
+        var list = snapshot([photoItem(3, "Bread", bread), item(4, "Milk")])
+        list.photos = [RememberedPhoto(id: 7, name: "bread.jpg", label: "Bread", thumb: true, createdAt: nil)]
+        var ops = PendingLogic.enqueueRelabel([], photoId: 7, label: "Rye")
+        ops = PendingLogic.enqueueRelabel(ops, photoId: 7, label: "Rye bread")
+        XCTAssertEqual(ops, [.relabel(photoId: 7, label: "Rye bread")])
+        let view = PendingLogic.apply(list, ops)
+        XCTAssertEqual(view.photos.map(\.label), ["Rye bread"])
+        XCTAssertEqual(view.items.map(\.text), ["Rye bread", "Milk"])
+        XCTAssertEqual(PendingLogic.enqueueForget(ops, photoId: 7), [.forget(photoId: 7)])
+        // Renamed before its upload: the name follows the photo to the server.
+        XCTAssertEqual(
+            PendingLogic.remapPhoto([.relabel(photoId: -5, label: "Gouda")], from: -5, to: bread),
+            [.relabel(photoId: 7, label: "Gouda")]
+        )
+    }
+
+    func testUndoBringsBackTheWholeItem() {
+        var pizza = item(5, "Pizza")
+        pizza.emoji = "🎉"
+        pizza.amount = "2"
+        pizza.done = true
+        let removed = PendingLogic.enqueueDelete([], id: 5)
+        let ops = PendingLogic.enqueueRestore(removed, item: pizza, newId: { -1 })
+        XCTAssertEqual(ops, [.delete(id: 5), .add(clientId: -1, text: "🎉 Pizza", author: "", done: true, whole: true, amount: "2")])
+        let view = PendingLogic.apply(snapshot([pizza]), ops)
+        XCTAssertEqual(view.items.map(\.displayText), ["🎉 Pizza"])
+        XCTAssertEqual(view.items.map(\.done), [true])
+        XCTAssertEqual(view.items.map(\.amount), ["2"])
+    }
+
+    func testUndoOfAPhotoItem() {
+        XCTAssertEqual(
+            PendingLogic.enqueueRestore([], item: photoItem(3, "Bread", bread), newId: { -1 }),
+            [.addWithPhoto(clientId: -1, photo: bread, author: "Pat", done: false, text: "Bread", amount: "2 kg")]
+        )
+        // Never sent: the photo itself has to go to the server.
+        XCTAssertEqual(
+            PendingLogic.enqueueRestore([], item: photoItem(-6, "Cheese", cheese), newId: { -7 }),
+            [.addPhoto(clientId: -7, photo: cheese, text: "Cheese", author: "Pat", remember: false, done: false, amount: "2 kg")]
+        )
+        // Still waiting as a remembered photo: sent once, the item follows with the real photo.
+        let waiting: [PendingOp] = [.rememberPhoto(photo: cheese, label: "Cheese")]
+        let ops = PendingLogic.enqueueRestore(waiting, item: photoItem(-6, "Cheese", cheese), newId: { -7 })
+        XCTAssertEqual(
+            PendingLogic.remapPhoto(Array(ops.dropFirst()), from: cheese.id, to: bread),
+            [.addWithPhoto(clientId: -7, photo: bread, author: "Pat", done: false, text: "Cheese", amount: "2 kg")]
+        )
+    }
+
+    // MARK: - Servers
+
+    func testMembershipsSavedBeforeSeveralServersStillRead() throws {
+        let saved = try JSONDecoder().decode([Membership].self, from: Data(#"[{"code":"a","name":"Food"}]"#.utf8))
+        XCTAssertEqual(saved, [Membership(code: "a", name: "Food")])
+    }
+
+    func testOnlyTheLocalNetworkMayHaveItsOwnCertificate() {
+        for host in ["192.168.1.5", "nas", "nas.local"] { XCTAssertTrue(Links.allowsOwnCertificate(host), host) }
+        for host in ["example.org", "nas.lan", "8.8.8.8"] { XCTAssertFalse(Links.allowsOwnCertificate(host), host) }
+        XCTAssertEqual(Links.label("https://list.example.org/"), "list.example.org")
+        XCTAssertEqual(Links.label("http://nas:8000/"), "http://nas:8000")
+    }
+
+    func testACertificateIsTrustedPerServerAndOnlyAsShown() throws {
+        let name = "GoodsListTests-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let trust = CertTrust(defaults: defaults)
+        let url = URL(string: "https://NAS/list")
+        XCTAssertFalse(trust.accepts(endpoint: "nas:443", fingerprint: "AA", subject: "nas"))
+        let first = try XCTUnwrap(trust.refusedCert(for: url))
+        XCTAssertNil(first.previous)
+        trust.trust(first)
+        XCTAssertTrue(trust.accepts(endpoint: "nas:443", fingerprint: "AA", subject: "nas"))
+        XCTAssertNil(trust.refusedCert(for: url))
+        XCTAssertFalse(trust.accepts(endpoint: "nas:8443", fingerprint: "AA", subject: "nas"))
+        XCTAssertFalse(trust.accepts(endpoint: "nas:443", fingerprint: "BB", subject: "nas"))
+        XCTAssertEqual(trust.refusedCert(for: url)?.previous, "AA")
     }
 }
 
@@ -107,7 +246,7 @@ final class AmountTests: XCTestCase {
         XCTAssertEqual(ops, [.add(clientId: -1, text: "Flour", author: "", done: false, whole: true, amount: nil)])
         ops = PendingLogic.enqueueEdit([], id: 4, text: "Sugar", amount: "2 kg")
         ops = PendingLogic.enqueueEdit(ops, id: 4, text: "Brown sugar")
-        XCTAssertEqual(ops, [.edit(id: 4, text: "Brown sugar", amount: "2 kg")])
+        XCTAssertEqual(ops, [.edit(id: 4, text: "Brown sugar", amount: "2 kg", persist: nil)])
     }
 
     func testAPhotoKeepsItsAmountAndAnEditChangesIt() {

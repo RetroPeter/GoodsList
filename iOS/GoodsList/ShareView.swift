@@ -18,9 +18,9 @@ struct ShareView: View {
 
     private static let maxLists = 20
 
-    /// Lists on the server, the active one first.
+    /// Lists on the open list's server, the active one first: a link names one server.
     private var candidates: [Membership] {
-        let shared = model.memberships.filter { !$0.isLocal }
+        let shared = model.listsOnActiveServer
         return shared.filter { $0.code == model.activeCode } + shared.filter { $0.code != model.activeCode }
     }
 
@@ -96,6 +96,7 @@ struct ShareView: View {
                 }
             }
         }
+        .dialogHost()
         .presentationDetents([.large])
     }
 

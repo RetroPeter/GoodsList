@@ -10,19 +10,21 @@ enum PendingOp: Codable, Equatable {
     /// With an `amount` the text is always one item.
     case add(clientId: Int, text: String, author: String, done: Bool, whole: Bool?, amount: String?)
     case setDone(id: Int, done: Bool)
-    /// `amount`: nil = unchanged, "" = removed.
-    case edit(id: Int, text: String, amount: String?)
+    /// Nil = unchanged; `amount` "" = removed; `persist`: remember or forget the item's photo.
+    case edit(id: Int, text: String?, amount: String?, persist: Bool?)
     case delete(id: Int)
     case clearDone
     /// Item with a photo taken on this device; the JPEG waits in the `OfflineStore` under `photo.name`.
     case addPhoto(clientId: Int, photo: ItemPhoto, text: String, author: String, remember: Bool, done: Bool, amount: String?)
     /// A photo taken on this device that only goes into the remembered photos (its item was deleted before it was sent).
     case rememberPhoto(photo: ItemPhoto, label: String)
-    /// Item with a photo the list already has (remembered photo); its text is the photo's label.
-    case addWithPhoto(clientId: Int, photo: ItemPhoto, author: String, done: Bool)
+    /// Item with a photo the list already has (remembered photo, undo); without a `text` it gets the photo's label.
+    case addWithPhoto(clientId: Int, photo: ItemPhoto, author: String, done: Bool, text: String?, amount: String?)
     /// Right after the open item `after`; nil = to the top.
     case move(id: Int, after: Int?)
     case rename(name: String)
+    /// New name of a remembered photo; every item with the photo takes it.
+    case relabel(photoId: Int, label: String)
     /// Removes a photo from the remembered photos; items keep it.
     case forget(photoId: Int)
 }
@@ -56,7 +58,7 @@ enum PendingLogic {
     /// The temporary id of the item an operation adds.
     static func addedId(_ op: PendingOp) -> Int? {
         switch op {
-        case .add(let id, _, _, _, _, _), .addWithPhoto(let id, _, _, _), .addPhoto(let id, _, _, _, _, _, _): return id
+        case .add(let id, _, _, _, _, _), .addWithPhoto(let id, _, _, _, _, _), .addPhoto(let id, _, _, _, _, _, _): return id
         default: return nil
         }
     }
@@ -67,7 +69,7 @@ enum PendingLogic {
             switch op {
             case .add(let id, _, _, _, _, _): return [id]
             case .addPhoto(let id, let photo, _, _, _, _, _): return [id, photo.id]
-            case .addWithPhoto(let id, let photo, _, _): return [id, photo.id]
+            case .addWithPhoto(let id, let photo, _, _, _, _): return [id, photo.id]
             case .rememberPhoto(let photo, _): return [photo.id]
             default: return []
             }
@@ -84,8 +86,8 @@ enum PendingLogic {
             return .add(clientId: id, text: text, author: author, done: done, whole: whole, amount: amount)
         case .addPhoto(let id, let photo, let text, let author, let remember, _, let amount):
             return .addPhoto(clientId: id, photo: photo, text: text, author: author, remember: remember, done: done, amount: amount)
-        case .addWithPhoto(let id, let photo, let author, _):
-            return .addWithPhoto(clientId: id, photo: photo, author: author, done: done)
+        case .addWithPhoto(let id, let photo, let author, _, let text, let amount):
+            return .addWithPhoto(clientId: id, photo: photo, author: author, done: done, text: text, amount: amount)
         default:
             return op
         }
@@ -101,7 +103,7 @@ enum PendingLogic {
 
     private static func refersTo(_ op: PendingOp, id: Int) -> Bool {
         switch op {
-        case .setDone(let other, _), .edit(let other, _, _), .delete(let other), .move(let other, _): return other == id
+        case .setDone(let other, _), .edit(let other, _, _, _), .delete(let other), .move(let other, _): return other == id
         default: return false
         }
     }
@@ -131,33 +133,41 @@ enum PendingLogic {
         return result
     }
 
-    /// `amount`: nil = unchanged, "" = removed.
-    static func enqueueEdit(_ ops: [PendingOp], id: Int, text: String, amount: String? = nil) -> [PendingOp] {
-        let value = text.trimmed
-        guard !value.isEmpty else { return ops }
+    /// Nil = unchanged; `amount` "" = removed; `persist` (photo items): remember or forget the photo.
+    static func enqueueEdit(
+        _ ops: [PendingOp], id: Int, text: String?, amount: String? = nil, persist: Bool? = nil
+    ) -> [PendingOp] {
+        guard text != nil || amount != nil || persist != nil else { return ops }
+        func changed(_ old: String?) -> String? { amount.map { $0.isEmpty ? nil : $0 } ?? old }
         var result = ops
         if let index = addIndex(result, clientId: id) {
             switch result[index] {
-            case .add(let cid, _, let author, let done, _, let old):
+            case .add(let cid, let old, let author, let done, let whole, let oldAmount):
                 // An edited text is one item, commas or not.
-                let new = amount.map { $0.isEmpty ? nil : $0 } ?? old
-                result[index] = .add(clientId: cid, text: value, author: author, done: done, whole: true, amount: new)
+                result[index] = .add(
+                    clientId: cid, text: text ?? old, author: author, done: done,
+                    whole: text == nil ? whole : true, amount: changed(oldAmount)
+                )
                 return result
-            case .addPhoto(let cid, let photo, _, let author, let remember, let done, let old):
-                let new = amount.map { $0.isEmpty ? nil : $0 } ?? old
-                result[index] = .addPhoto(clientId: cid, photo: photo, text: value, author: author, remember: remember, done: done, amount: new)
+            case .addPhoto(let cid, let photo, let old, let author, let remember, let done, let oldAmount):
+                result[index] = .addPhoto(
+                    clientId: cid, photo: photo, text: text ?? old, author: author,
+                    remember: persist ?? remember, done: done, amount: changed(oldAmount)
+                )
                 return result
             default:
-                break // no text in the add: the edit follows it (remapped once the add is confirmed)
+                break // a reused photo: the edit follows its add (remapped once the add is confirmed)
             }
         }
-        var earlier: String?
+        var earlier: (text: String?, amount: String?, persist: Bool?) = (nil, nil, nil)
         result.removeAll { op in
-            guard case .edit(let other, _, let previous) = op, other == id else { return false }
-            earlier = previous
+            guard case .edit(let other, let text, let amount, let persist) = op, other == id else { return false }
+            earlier = (text, amount, persist)
             return true
         }
-        result.append(.edit(id: id, text: value, amount: amount ?? earlier))
+        result.append(.edit(
+            id: id, text: text ?? earlier.text, amount: amount ?? earlier.amount, persist: persist ?? earlier.persist
+        ))
         return result
     }
 
@@ -167,7 +177,9 @@ enum PendingLogic {
         }
         var result = ops.filter { op in
             switch op {
-            case .setDone(let other, _), .edit(let other, _, _), .move(let other, _): return other != id
+            case .setDone(let other, _), .move(let other, _): return other != id
+            // Remembering or forgetting the photo outlives the item.
+            case .edit(let other, _, _, let persist): return other != id || persist != nil
             default: return true
             }
         }
@@ -179,7 +191,7 @@ enum PendingLogic {
         // Items added offline and already checked off never have to be sent.
         var result = ops.compactMap { op -> PendingOp? in
             switch op {
-            case .add(_, _, _, true, _, _), .addWithPhoto(_, _, _, true): return nil
+            case .add(_, _, _, true, _, _), .addWithPhoto(_, _, _, true, _, _): return nil
             case .addPhoto(_, _, _, _, _, true, _): return withoutItem(op)
             default: return op
             }
@@ -194,6 +206,43 @@ enum PendingLogic {
             if case .move(let other, _) = op { return other != id }
             return true
         } + [.move(id: id, after: after)]
+    }
+
+    static func enqueueRelabel(_ ops: [PendingOp], photoId: Int, label: String) -> [PendingOp] {
+        withoutRelabel(ops, photoId: photoId) + [.relabel(photoId: photoId, label: label)]
+    }
+
+    static func enqueueForget(_ ops: [PendingOp], photoId: Int) -> [PendingOp] {
+        withoutRelabel(ops, photoId: photoId) + [.forget(photoId: photoId)]
+    }
+
+    private static func withoutRelabel(_ ops: [PendingOp], photoId: Int) -> [PendingOp] {
+        ops.filter { op in
+            if case .relabel(let other, _) = op { return other != photoId }
+            return true
+        }
+    }
+
+    /// Undo of a removal: the item comes back as a new entry with its emoji, amount, photo and state.
+    static func enqueueRestore(_ ops: [PendingOp], item: ShoppingItem, newId: () -> Int) -> [PendingOp] {
+        let author = item.author ?? ""
+        guard let photo = item.photo else {
+            return ops + [.add(clientId: newId(), text: item.displayText, author: author, done: item.done, whole: true, amount: item.amount)]
+        }
+        // A photo that was never sent has to be sent again - unless it still waits as a remembered one.
+        let waits = ops.contains { op in
+            if case .rememberPhoto(let other, _) = op { return other.id == photo.id }
+            return false
+        }
+        if isTemp(photo.id), !waits {
+            return ops + [.addPhoto(
+                clientId: newId(), photo: photo, text: item.displayText, author: author,
+                remember: false, done: item.done, amount: item.amount
+            )]
+        }
+        return ops + [.addWithPhoto(
+            clientId: newId(), photo: photo, author: author, done: item.done, text: item.displayText, amount: item.amount
+        )]
     }
 
     static func enqueueRename(_ ops: [PendingOp], name: String) -> [PendingOp] {
@@ -224,12 +273,20 @@ enum PendingLogic {
             switch op {
             case .setDone(let id, let done):
                 if let index = state.items.firstIndex(where: { $0.id == id }) { state.items[index].done = done }
-            case .edit(let id, let text, let amount):
-                if let index = state.items.firstIndex(where: { $0.id == id }) {
+            case .edit(let id, let text, let amount, let persist):
+                guard let index = state.items.firstIndex(where: { $0.id == id }) else { continue }
+                if let text {
                     let split = resolve(text, emojiOf)
                     state.items[index].text = split.text
                     state.items[index].emoji = split.emoji
-                    if let amount { state.items[index].amount = amount.isEmpty ? nil : amount }
+                }
+                if let amount { state.items[index].amount = amount.isEmpty ? nil : amount }
+                if let persist, let photo = state.items[index].photo {
+                    if !persist {
+                        state.photos.removeAll { $0.id == photo.id }
+                    } else if !state.photos.contains(where: { $0.id == photo.id }) {
+                        state.photos.insert(remembered(photo, state.items[index].displayText), at: 0)
+                    }
                 }
             case .delete(let id):
                 state.items.removeAll { $0.id == id }
@@ -249,9 +306,18 @@ enum PendingLogic {
                 if remember && !text.isEmpty { state.photos.insert(remembered(photo, text), at: 0) }
             case .rememberPhoto(let photo, let label):
                 state.photos.insert(remembered(photo, label), at: 0)
-            case .addWithPhoto(let clientId, let photo, let author, let done):
-                let label = state.photos.first { $0.id == photo.id }?.label ?? ""
-                insert(item(clientId, label, author, done, photo: photo, amount: nil, emojiOf), into: &state.items)
+            case .addWithPhoto(let clientId, let photo, let author, let done, let text, let amount):
+                let text = text ?? state.photos.first { $0.id == photo.id }?.label ?? ""
+                insert(item(clientId, text, author, done, photo: photo, amount: amount, emojiOf), into: &state.items)
+            case .relabel(let photoId, let label):
+                let split = resolve(label, emojiOf)
+                state.photos = state.photos.map {
+                    $0.id == photoId ? RememberedPhoto(id: $0.id, name: $0.name, label: label, thumb: $0.thumb, createdAt: $0.createdAt) : $0
+                }
+                for index in state.items.indices where state.items[index].photo?.id == photoId {
+                    state.items[index].text = split.text
+                    state.items[index].emoji = split.emoji
+                }
             case .move(let id, let after):
                 guard let from = state.items.firstIndex(where: { $0.id == id }) else { continue }
                 var rest = state.items
@@ -303,7 +369,7 @@ enum PendingLogic {
         names.formUnion(snapshot?.photos.map(\.name) ?? [])
         for op in ops {
             switch op {
-            case .addPhoto(_, let photo, _, _, _, _, _), .addWithPhoto(_, let photo, _, _), .rememberPhoto(let photo, _):
+            case .addPhoto(_, let photo, _, _, _, _, _), .addWithPhoto(_, let photo, _, _, _, _), .rememberPhoto(let photo, _):
                 names.insert(photo.name)
             default: break
             }
@@ -325,7 +391,8 @@ extension PendingLogic {
         return ops.map { op in
             switch op {
             case .setDone(let id, let done) where id == temp: return .setDone(id: real, done: done)
-            case .edit(let id, let text, let amount) where id == temp: return .edit(id: real, text: text, amount: amount)
+            case .edit(let id, let text, let amount, let persist) where id == temp:
+                return .edit(id: real, text: text, amount: amount, persist: persist)
             case .delete(let id) where id == temp: return .delete(id: real)
             case .move(let id, let after) where id == temp || after == temp:
                 return .move(id: id == temp ? real : id, after: after == temp ? real : after)
@@ -338,8 +405,10 @@ extension PendingLogic {
     static func remapPhoto(_ ops: [PendingOp], from temp: Int, to photo: ItemPhoto) -> [PendingOp] {
         ops.map { op in
             switch op {
-            case .addWithPhoto(let id, let old, let author, let done) where old.id == temp:
-                return .addWithPhoto(clientId: id, photo: photo, author: author, done: done)
+            case .addWithPhoto(let id, let old, let author, let done, let text, let amount) where old.id == temp:
+                return .addWithPhoto(clientId: id, photo: photo, author: author, done: done, text: text, amount: amount)
+            case .relabel(let photoId, let label) where photoId == temp:
+                return .relabel(photoId: photo.id, label: label)
             case .forget(let photoId) where photoId == temp:
                 return .forget(photoId: photo.id)
             default:

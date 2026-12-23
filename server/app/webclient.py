@@ -46,6 +46,8 @@ def install(app: FastAPI, prefix: str) -> None:
     @app.get(prefix + "/{resource:path}", include_in_schema=False)
     async def resource(resource: str):
         # Registered AFTER API routes. Only actual public build files are served.
+        if "\0" in resource:
+            raise HTTPException(404)
         path = (WEB_DIR / resource).resolve()
         if (
             not path.is_relative_to(WEB_DIR.resolve())

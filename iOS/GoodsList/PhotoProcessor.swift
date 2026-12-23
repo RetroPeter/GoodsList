@@ -40,3 +40,27 @@ enum PhotoProcessor {
         }
     }
 }
+
+enum PhotoLoader {
+    /// From this device, else from the server (`client`) - a downloaded photo is kept on the
+    /// device, so it shows offline too. Offline the viewer gets the thumbnail (`fallback`)
+    /// when the full image was never loaded. Runs off the main thread.
+    static func load(
+        _ client: APIClient?, server: String, code: String, name: String, thumb: Bool
+    ) async -> (image: UIImage, fallback: Bool)? {
+        await Task.detached(priority: .userInitiated) {
+            var data = OfflineStore.photo(server: server, code: code, name: name, thumb: thumb)
+            if data == nil, let downloaded = try? await client?.imageData(name: name, thumb: thumb) {
+                OfflineStore.savePhoto(downloaded, server: server, code: code, name: name, thumb: thumb)
+                data = downloaded
+            }
+            var fallback = false
+            if data == nil, !thumb {
+                data = OfflineStore.photo(server: server, code: code, name: name, thumb: true)
+                fallback = true
+            }
+            guard let data, let image = UIImage(data: data) else { return nil }
+            return (image, fallback)
+        }.value
+    }
+}

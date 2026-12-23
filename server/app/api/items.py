@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from ..emojis import resolve
 from ..store import ListRow
 from .deps import Context, get_ctx, target_list, writable_list
-from .schemas import AddIn, MoveIn, PatchIn, TransferIn, UndoTransferIn
+from .schemas import AddIn, MoveIn, PatchIn, RowId, TransferIn, UndoTransferIn
 from .text import check_length, normalize, normalize_amount, normalize_author, resolve_text, split_bulk
 
 router = APIRouter()
@@ -54,7 +54,7 @@ async def add_items(
 
 @router.patch("/items/{item_id}")
 async def update_item(
-    item_id: int, body: PatchIn, row: ListRow = Depends(writable_list),
+    item_id: RowId, body: PatchIn, row: ListRow = Depends(writable_list),
     ctx: Context = Depends(get_ctx),
 ):
     """Rename (text), set the amount ("" removes it), check off (done), remember the photo (persist)."""
@@ -75,7 +75,7 @@ async def update_item(
 
 @router.post("/items/{item_id}/move")
 async def move_item(
-    item_id: int, body: MoveIn, row: ListRow = Depends(writable_list),
+    item_id: RowId, body: MoveIn, row: ListRow = Depends(writable_list),
     ctx: Context = Depends(get_ctx),
 ):
     """Shared order: the item goes right after `after` (null = first)."""
@@ -87,7 +87,7 @@ async def move_item(
 
 
 @router.delete("/items/{item_id}")
-async def delete_item(item_id: int, row: ListRow = Depends(writable_list), ctx: Context = Depends(get_ctx)):
+async def delete_item(item_id: RowId, row: ListRow = Depends(writable_list), ctx: Context = Depends(get_ctx)):
     """Its photo stays while remembered or used; else the cleanup task
     removes it after the grace time (undo re-adds it until then)."""
     revision = await ctx.store.delete_item(row.id, item_id, int(time.time()))
@@ -111,7 +111,7 @@ async def delete_done(
 
 @router.post("/items/{item_id}/transfer")
 async def transfer_item(
-    item_id: int, body: TransferIn, row: ListRow = Depends(writable_list),
+    item_id: RowId, body: TransferIn, row: ListRow = Depends(writable_list),
     target: ListRow = Depends(target_list), ctx: Context = Depends(get_ctx),
 ):
     resolved = None if body.text is None else resolve_text(body.text)
@@ -129,7 +129,7 @@ async def transfer_item(
 
 @router.post("/items/{item_id}/transfer/undo")
 async def undo_transfer(
-    item_id: int, body: UndoTransferIn, row: ListRow = Depends(writable_list),
+    item_id: RowId, body: UndoTransferIn, row: ListRow = Depends(writable_list),
     target: ListRow = Depends(target_list), ctx: Context = Depends(get_ctx),
 ):
     result = await ctx.store.undo_transfer(row.id, target.id, item_id, body.operation_id.hex, int(time.time()))

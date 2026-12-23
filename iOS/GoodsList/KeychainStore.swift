@@ -5,6 +5,11 @@ import Security
 enum KeychainStore {
     private static let service = "com.retropeter.goodslist"
 
+    /// The keychain did not answer, e.g. before the first unlock after a restart.
+    struct Failure: Error {
+        let status: OSStatus
+    }
+
     static func save(_ value: String, account: String) throws {
         let data = Data(value.utf8)
         let query: [String: Any] = [
@@ -12,19 +17,20 @@ enum KeychainStore {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
-        SecItemDelete(query as CFDictionary)
-
-        var insert = query
-        insert[kSecValueData as String] = data
-        insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-
-        let status = SecItemAdd(insert as CFDictionary, nil)
-        guard status == errSecSuccess else {
-            throw NSError(domain: "Keychain", code: Int(status))
+        let content: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        // Updated in place: a failure leaves the old value as it is.
+        var status = SecItemUpdate(query as CFDictionary, content as CFDictionary)
+        if status == errSecItemNotFound {
+            status = SecItemAdd(query.merging(content) { $1 } as CFDictionary, nil)
         }
+        guard status == errSecSuccess else { throw Failure(status: status) }
     }
 
-    static func read(account: String) -> String? {
+    /// Nil = nothing saved. Throws when the keychain cannot be read: the value may still be there.
+    static func read(account: String) throws -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -35,12 +41,9 @@ enum KeychainStore {
 
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess,
-              let data = result as? Data,
-              let value = String(data: data, encoding: .utf8) else {
-            return nil
-        }
-        return value
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess else { throw Failure(status: status) }
+        return (result as? Data).flatMap { String(data: $0, encoding: .utf8) }
     }
 
     static func delete(account: String) {

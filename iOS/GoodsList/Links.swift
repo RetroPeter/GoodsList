@@ -58,6 +58,14 @@ enum Links {
         return typed.compactMap { URL(string: $0).flatMap(cleanBase) }
     }
 
+    /// Whether a redirect stays on the server: same address, or the step from http to https.
+    static func isSameServer(_ from: URL, _ to: URL) -> Bool {
+        func port(_ url: URL) -> Int { url.port ?? (url.scheme?.lowercased() == "http" ? 80 : 443) }
+        guard let old = from.scheme?.lowercased(), let new = to.scheme?.lowercased(),
+              let host = from.host?.lowercased(), host == to.host?.lowercased() else { return false }
+        return old == new ? port(from) == port(to) : old == "http" && new == "https"
+    }
+
     /// http(s) address without query/fragment and with exactly one trailing slash.
     static func cleanBase(_ url: URL) -> URL? {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
@@ -104,6 +112,19 @@ enum Links {
                 || (n[0] == 100 && (64...127).contains(n[1]))
         }
         return parts.count == 1 || [".local", ".lan", ".home.arpa", ".internal"].contains { host.hasSuffix($0) }
+    }
+
+    /// Where iOS lets an app accept a certificate of its own: addresses and names of the local
+    /// network. Every other server needs a certificate the system trusts.
+    static func allowsOwnCertificate(_ host: String) -> Bool {
+        isLocalHost(host) && ![".lan", ".home.arpa", ".internal"].contains { host.lowercased().hasSuffix($0) }
+    }
+
+    /// Server address for display: without `https://` and the last slash; `http://` stays visible.
+    static func label(_ server: String) -> String {
+        var text = server.hasPrefix("https://") ? String(server.dropFirst(8)) : server
+        while text.hasSuffix("/") { text.removeLast() }
+        return text
     }
 
     static func shareLink(base: URL, code: String) -> String {

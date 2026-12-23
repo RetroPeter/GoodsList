@@ -15,7 +15,7 @@ from ..emojis import resolve
 from ..store import ListRow
 from .deps import HOUR, Context, current_list, get_ctx, writable_list
 from .errors import label_required, rate_limited
-from .schemas import LabelIn
+from .schemas import LabelIn, RowId
 from .text import MAX_TEXT_LENGTH, check_length, normalize, normalize_amount, normalize_author, resolve_text
 from .uploads import read_jpeg, write_file
 
@@ -76,7 +76,7 @@ async def add_photo(
 
 @router.put("/photos/{photo_id}/thumb")
 async def put_thumb(
-    photo_id: int, request: Request, row: ListRow = Depends(writable_list),
+    photo_id: RowId, request: Request, row: ListRow = Depends(writable_list),
     ctx: Context = Depends(get_ctx),
 ):
     """Thumbnail of a photo (raw JPEG, once per photo - 409 afterwards)."""
@@ -98,7 +98,7 @@ async def put_thumb(
 
 @router.patch("/photos/{photo_id}")
 async def rename_photo(
-    photo_id: int, body: LabelIn, row: ListRow = Depends(writable_list),
+    photo_id: RowId, body: LabelIn, row: ListRow = Depends(writable_list),
     ctx: Context = Depends(get_ctx),
 ):
     """Rename a remembered photo and every item that uses it. The label is
@@ -117,7 +117,7 @@ async def rename_photo(
 
 @router.delete("/photos/{photo_id}")
 async def forget_photo(
-    photo_id: int, row: ListRow = Depends(writable_list), ctx: Context = Depends(get_ctx)
+    photo_id: RowId, row: ListRow = Depends(writable_list), ctx: Context = Depends(get_ctx)
 ):
     """Remove a photo from the library; items keep it."""
     revision = await ctx.store.forget_photo(row.id, photo_id, int(time.time()))

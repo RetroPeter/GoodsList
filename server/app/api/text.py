@@ -17,6 +17,8 @@ _SEPARATORS = re.compile(r"[;\n]|,(?!\d)|(?<!\d),")
 
 
 def normalize(raw: str) -> str:
+    # NUL and halves of a cut emoji cannot be stored; the rest of the text can.
+    raw = raw.replace("\0", "").encode("utf-8", "ignore").decode("utf-8")
     return re.sub(r"\s+", " ", raw).strip()
 
 
@@ -25,10 +27,12 @@ def normalize_author(raw: str | None) -> str | None:
 
 
 def split_bulk(raw: str) -> list[str]:
-    """Split bulk input on commas, semicolons and newlines (max 50 items)."""
+    """Split bulk input on commas, semicolons and newlines; 400 for more than 50 items."""
     parts = _SEPARATORS.split(raw)
-    cleaned = [normalize(p) for p in parts]
-    return [p for p in cleaned if p][:MAX_ITEMS_PER_REQUEST]
+    cleaned = [text for p in parts if (text := normalize(p))]
+    if len(cleaned) > MAX_ITEMS_PER_REQUEST:
+        raise HTTPException(status_code=400, detail="too_many_items")
+    return cleaned
 
 
 def normalize_amount(raw: str | None) -> str | None:
@@ -50,7 +54,8 @@ def check_length(text: str) -> None:
 
 def resolve_text(raw: str) -> tuple[str, str | None]:
     """(text, emoji) of a caption or item text; blank stays ("", None)."""
-    return resolve(normalize(raw)) if raw.strip() else ("", None)
+    text = normalize(raw)
+    return resolve(text) if text else ("", None)
 
 
 def list_name(raw: str) -> str:

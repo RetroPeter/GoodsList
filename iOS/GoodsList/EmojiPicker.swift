@@ -46,6 +46,7 @@ struct EmojiPickerSheet: View {
             }
             .task { await model.loadEmojiCatalog() }
         }
+        .dialogHost()
         .presentationDetents([.medium, .large])
     }
 

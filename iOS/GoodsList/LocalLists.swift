@@ -24,11 +24,10 @@ enum LocalLists {
             return next
         }
         state.items = state.items.map { item in
-            ShoppingItem(
-                id: finalId(item.id), text: item.text, emoji: item.emoji, createdAt: item.createdAt,
-                author: item.author, done: item.done,
-                photo: item.photo.map { ItemPhoto(id: finalId($0.id), name: $0.name, thumb: $0.thumb) }
-            )
+            var item = item
+            item.id = finalId(item.id)
+            item.photo = item.photo.map { ItemPhoto(id: finalId($0.id), name: $0.name, thumb: $0.thumb) }
+            return item
         }
         state.photos = state.photos.map {
             RememberedPhoto(id: finalId($0.id), name: $0.name, label: $0.label, thumb: $0.thumb, createdAt: $0.createdAt)
@@ -44,26 +43,25 @@ enum LocalLists {
     static func recreate(_ snapshot: OfflineSnapshot, newId: () -> Int) -> [PendingOp] {
         let remembered = Set(snapshot.photos.map(\.id))
         var uploaded: [Int: Int] = [:]
-        var ops: [PendingOp] = snapshot.items.flatMap { item -> [PendingOp] in
+        var ops: [PendingOp] = snapshot.items.map { item in
             let author = item.author ?? ""
-            let text = [item.emoji, item.text].compactMap { $0 }.joined(separator: " ")
+            let text = item.displayText
             guard let photo = item.photo else {
-                return [.add(clientId: newId(), text: text, author: author, done: item.done, whole: true, amount: item.amount)]
+                return .add(clientId: newId(), text: text, author: author, done: item.done, whole: true, amount: item.amount)
             }
             let id = newId()
             if let sent = uploaded[photo.id] {
-                let add = PendingOp.addWithPhoto(
-                    clientId: id, photo: ItemPhoto(id: sent, name: photo.name, thumb: photo.thumb), author: author, done: item.done
+                return .addWithPhoto(
+                    clientId: id, photo: ItemPhoto(id: sent, name: photo.name, thumb: photo.thumb),
+                    author: author, done: item.done, text: text, amount: item.amount
                 )
-                // A reused photo takes its amount in an edit once the item is on the server.
-                return [add] + (item.amount.map { [PendingOp.edit(id: id, text: text, amount: $0)] } ?? [])
             }
             let temp = newId()
             uploaded[photo.id] = temp
-            return [.addPhoto(
+            return .addPhoto(
                 clientId: id, photo: ItemPhoto(id: temp, name: photo.name, thumb: photo.thumb), text: text,
                 author: author, remember: remembered.contains(photo.id), done: item.done, amount: item.amount
-            )]
+            )
         }
         for photo in snapshot.photos where uploaded[photo.id] == nil {
             ops.append(.rememberPhoto(photo: ItemPhoto(id: newId(), name: photo.name, thumb: photo.thumb), label: photo.label))

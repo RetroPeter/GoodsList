@@ -53,7 +53,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.5.6"
+VERSION = "1.5.7"
 LIST_HEADER = "X-GoodsList-List"
 TIMEOUT = 15
 # The server holds /events up to GOODSLIST_LONG_POLL_SECONDS (25 s by
@@ -188,6 +188,26 @@ class LocalHTTPHandler(urllib.request.HTTPHandler):
         return super().http_open(req)
 
 
+def is_same_server(old: str, new: str) -> bool:
+    """Whether a redirect stays on the server: same address, or the step from http to https."""
+    a, b = urllib.parse.urlsplit(old), urllib.parse.urlsplit(new)
+    if a.hostname != b.hostname:
+        return False
+    ports = {"http": 80, "https": 443}
+    if a.scheme == b.scheme:
+        return (a.port or ports[a.scheme]) == (b.port or ports[b.scheme])
+    return (a.scheme, b.scheme) == ("http", "https")
+
+
+class SameServerRedirect(urllib.request.HTTPRedirectHandler):
+    """A list code never moves on to another server."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not is_same_server(req.full_url, newurl):
+            raise NotGoodsList(f"This is not a GoodsList server: {req.full_url} redirects to {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 class PinnedConnection(http.client.HTTPSConnection):
     """HTTPS without CA and hostname checks that only talks to a server
     whose leaf certificate has the expected fingerprint."""
@@ -227,12 +247,13 @@ def open_url(req: urllib.request.Request, timeout: float):
     key = host_port(req.full_url) if req.type == "https" else None
     if key not in PINNED_OK:
         try:
-            return urllib.request.build_opener(LocalHTTPHandler).open(req, timeout=timeout)
+            return urllib.request.build_opener(LocalHTTPHandler, SameServerRedirect).open(req, timeout=timeout)
         except urllib.error.URLError as e:
             if key is None or not is_cert_error(e):
                 raise
         PINNED_OK[key] = trusted_fingerprint(key)
-    opener = urllib.request.build_opener(LocalHTTPHandler, PinnedHTTPSHandler(PINNED_OK[key]))
+    opener = urllib.request.build_opener(
+        LocalHTTPHandler, SameServerRedirect, PinnedHTTPSHandler(PINNED_OK[key]))
     try:
         return opener.open(req, timeout=timeout)
     except urllib.error.URLError as e:
@@ -370,6 +391,8 @@ def http_error_message(e: urllib.error.HTTPError) -> str:
     if detail == "list_not_found":
         return ("list not found - removed after inactivity, or a wrong code "
                 "(glist join LINK|CODE, or glist new NAME)")
+    if detail == "too_many_items":
+        return "at most 50 items at once"
     if e.code == 429:
         retry = e.headers.get("Retry-After") if e.headers else None
         return "too many requests" + (f", try again in {retry} s" if retry else "")

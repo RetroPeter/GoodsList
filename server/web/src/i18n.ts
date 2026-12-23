@@ -139,6 +139,7 @@ const en = {
   invalid_response:
     "Unexpected server response. Check the server and reverse proxy.",
   photo_limit: "Remembered photo limit reached",
+  too_many_items: "At most 50 items at once",
   unreachable: "Server unreachable",
   http_error: "Server request failed",
   rate_limited: "Too many requests. Please try again later.",
@@ -319,6 +320,7 @@ const de: Record<keyof typeof en, string> = {
   invalid_response:
     "Unerwartete Serverantwort. Server und Reverse-Proxy prüfen.",
   photo_limit: "Limit gemerkter Fotos erreicht",
+  too_many_items: "Höchstens 50 Artikel auf einmal",
   unreachable: "Server nicht erreichbar",
   http_error: "Serveranfrage fehlgeschlagen",
   rate_limited: "Zu viele Anfragen. Bitte später erneut versuchen.",
@@ -381,6 +383,7 @@ export function errorText(language: Language, error: unknown): string {
     bundle_not_found: "bundle_not_found",
     invalid_response: "invalid_response",
     photo_limit: "photo_limit",
+    too_many_items: "too_many_items",
     rate_limited: "rate_limited",
     photo_unreadable: "photo_unreadable",
     photoTooLarge: "photoTooLarge",

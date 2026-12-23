@@ -8,7 +8,7 @@ import Foundation
 /// The copy of a list kept only on this device is the list itself: it is
 /// never deleted because it cannot be read (it may be readable again later).
 enum OfflineStore {
-    /// The saved copy of a list kept only on this device cannot be read right now; it is left untouched.
+    /// The saved copy of a list cannot be read right now; it is left untouched.
     struct Unreadable: LocalizedError {
         var errorDescription: String? {
             loc("Diese Liste kann gerade nicht gelesen werden. Sie bleibt unverändert gespeichert – starte die App neu und versuche es erneut.")
@@ -56,19 +56,16 @@ enum OfflineStore {
         directory()?.appendingPathComponent(name(server: server, code: code) + ".bin")
     }
 
-    private static func key(create: Bool) -> SymmetricKey? {
-        if let stored = KeychainStore.read(account: keyAccount),
+    /// Nil = no key yet. Throws when the keychain cannot be read: then no new key may replace the old one.
+    private static func key(create: Bool) throws -> SymmetricKey? {
+        if let stored = try KeychainStore.read(account: keyAccount),
            let data = Data(base64Encoded: stored), data.count == 32 {
             return SymmetricKey(data: data)
         }
         guard create else { return nil }
         let key = SymmetricKey(size: .bits256)
         let data = key.withUnsafeBytes { Data($0) }
-        do {
-            try KeychainStore.save(data.base64EncodedString(), account: keyAccount)
-        } catch {
-            return nil
-        }
+        try KeychainStore.save(data.base64EncodedString(), account: keyAccount)
         return key
     }
 
@@ -77,12 +74,15 @@ enum OfflineStore {
     private static func isLocal(_ server: String) -> Bool { server == LocalLists.server }
 
     /// Nil = nothing saved. A server list that cannot be read is dropped (the server has it);
-    /// a list kept only on this device throws `Unreadable` instead.
+    /// a list kept only on this device throws `Unreadable` instead, and so does every list
+    /// while the keychain cannot be read.
     static func load(server: String, code: String) throws -> OfflineState? {
         guard let url = fileURL(server: server, code: code),
               FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let saved: SymmetricKey?
+        do { saved = try key(create: false) } catch { throw Unreadable() }
         guard let encrypted = try? Data(contentsOf: url),
-              let key = key(create: false),
+              let key = saved,
               let box = try? AES.GCM.SealedBox(combined: encrypted),
               let plain = try? AES.GCM.open(box, using: key, authenticating: Data(name(server: server, code: code).utf8)),
               let state = try? JSONDecoder().decode(OfflineState.self, from: plain),
@@ -102,7 +102,7 @@ enum OfflineStore {
             try? FileManager.default.removeItem(at: url)
             return true
         }
-        guard let key = key(create: true),
+        guard let key = try? key(create: true),
               let plain = try? JSONEncoder().encode(state),
               let sealed = try? AES.GCM.seal(plain, using: key, authenticating: Data(name(server: server, code: code).utf8)),
               let combined = sealed.combined else { return false }
@@ -132,7 +132,9 @@ enum OfflineStore {
     static func photo(server: String, code: String, name photo: String, thumb: Bool) -> Data? {
         guard let url = photoURL(server: server, code: code, name: photo, thumb: thumb),
               let encrypted = try? Data(contentsOf: url) else { return nil }
-        guard let key = key(create: false),
+        let saved: SymmetricKey?
+        do { saved = try key(create: false) } catch { return nil }
+        guard let key = saved,
               let box = try? AES.GCM.SealedBox(combined: encrypted),
               let plain = try? AES.GCM.open(box, using: key) else {
             if !isLocal(server) { try? FileManager.default.removeItem(at: url) }
@@ -143,7 +145,7 @@ enum OfflineStore {
 
     static func savePhoto(_ jpeg: Data, server: String, code: String, name photo: String, thumb: Bool) {
         guard let url = photoURL(server: server, code: code, name: photo, thumb: thumb),
-              let key = key(create: true),
+              let key = try? key(create: true),
               let combined = try? AES.GCM.seal(jpeg, using: key).combined else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? combined.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -175,6 +177,19 @@ enum OfflineStore {
               FileManager.default.fileExists(atPath: from.path) else { return }
         try? FileManager.default.removeItem(at: to)
         try? FileManager.default.moveItem(at: from, to: to)
+    }
+
+    /// The list is reached under another address now: its copy, photos and changes go along.
+    /// False = they could not be moved and stay where they are.
+    static func move(code: String, from old: String, to new: String) -> Bool {
+        do {
+            if let state = try load(server: old, code: code), !save(state, server: new, code: code) { return false }
+        } catch {
+            return false
+        }
+        movePhotos(fromServer: old, fromCode: code, toServer: new, toCode: code)
+        delete(server: old, code: code)
+        return true
     }
 
     /// All cached lists and the key (leaving every list).

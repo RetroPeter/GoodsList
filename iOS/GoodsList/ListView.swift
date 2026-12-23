@@ -51,6 +51,7 @@ struct GoodsListView: View {
             // Room below the last row so the add button never covers it.
             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 84) }
             .overlay(alignment: .bottomTrailing) { addButton }
+            .overlay(alignment: .bottom) { undoNotice }
             .scrollDisabled(dragId != nil)
             .background(Palette.background.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
@@ -75,9 +76,7 @@ struct GoodsListView: View {
                      : loc("Die Liste „%@“ wird mit allen Artikeln und Fotos für alle Beteiligten endgültig gelöscht. Die Daten können nicht wiederhergestellt werden.", model.listName))
             }
             .refreshable {
-                do { try await model.refresh() } catch {
-                    if SyncFailure.of(error) != .offline { model.errorMessage = friendlyMessage(error) }
-                }
+                await model.reload()
             }
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(spacing: 0) {
@@ -171,11 +170,10 @@ struct GoodsListView: View {
         if let cloud {
             Button {
                 if cloud == .offline {
-                    model.errorMessage = model.isWrongServer
-                        ? loc("Dies ist kein GoodsList Server.")
-                        : loc("Server nicht erreichbar – Änderungen werden später abgeglichen")
+                    model.errorMessage = model.offlineReason
+                        ?? loc("Server nicht erreichbar – Änderungen werden später abgeglichen")
                 }
-                Task { try? await model.refresh() }
+                Task { await model.reload() }
             } label: {
                 headerIcon(cloud.image, color: cloud.color)
             }
@@ -197,13 +195,11 @@ struct GoodsListView: View {
     @ViewBuilder private var offlineBanner: some View {
         if model.isOffline {
             let count = model.pendingCount
-            let message: String = model.isWrongServer
-                ? loc("Dies ist kein GoodsList Server.")
-                : count == 0
+            let message: String = model.offlineReason ?? (count == 0
                 ? loc("Offline – Änderungen werden synchronisiert, sobald du verbunden bist.")
                 : count == 1
                     ? loc("Offline – 1 Änderung wird synchronisiert, sobald du verbunden bist.")
-                    : loc("Offline – %lld Änderungen werden synchronisiert, sobald du verbunden bist.", count)
+                    : loc("Offline – %lld Änderungen werden synchronisiert, sobald du verbunden bist.", count))
             HStack(spacing: 8) {
                 Image(systemName: "wifi.slash")
                 Text(message)
@@ -226,9 +222,9 @@ struct GoodsListView: View {
                     model.select(entry.code)
                 } label: {
                     if entry.code == model.activeCode {
-                        Label(entry.name, systemImage: "checkmark")
+                        Label(model.label(of: entry), systemImage: "checkmark")
                     } else {
-                        Text(entry.name)
+                        Text(verbatim: model.label(of: entry))
                     }
                 }
             }
@@ -290,6 +286,35 @@ struct GoodsListView: View {
         .padding(.trailing, 16)
         .padding(.bottom, 16)
         .accessibilityLabel("Hinzufügen")
+    }
+
+    /// "Removed ..." or "Moved to ..." with undo, above the add button; goes away by itself.
+    @ViewBuilder private var undoNotice: some View {
+        if let notice = model.notice {
+            HStack(spacing: 12) {
+                Text(verbatim: notice.message)
+                    .font(.sans(.subheadline))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(2)
+                Spacer(minLength: 0)
+                Button("Rückgängig") { Task { await model.undo() } }
+                    .font(.sans(.subheadline, .semibold))
+                    .foregroundStyle(Palette.accentText)
+                    .disabled(model.isBusy)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line))
+            .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+            .frame(maxWidth: 480)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 84)
+            .task(id: notice.id) {
+                try? await Task.sleep(for: .seconds(10))
+                if !Task.isCancelled { model.dismissNotice() }
+            }
+        }
     }
 
     @ViewBuilder private var openSection: some View {
@@ -636,7 +661,7 @@ struct AddItemSheet: View {
             .sheet(isPresented: $showEmoji) {
                 EmojiPickerSheet { emoji in text += emoji }
             }
-            .errorAlert()
+            .dialogHost()
         }
         .presentationDetents([.medium, .large])
     }
@@ -679,6 +704,18 @@ struct ItemEditSheet: View {
     @State private var text = ""
     @State private var amount = ""
     @State private var showEmoji = false
+    @State private var targetCode = ""
+    @State private var rememberPhoto = false
+
+    /// Another list is chosen: saving moves the item there.
+    private var target: Membership? {
+        targetCode == model.activeCode ? nil : model.listsOnActiveServer.first { $0.code == targetCode }
+    }
+
+    /// Only a photo may go without a text, and only while it is not remembered.
+    private var valid: Bool {
+        !text.trimmed.isEmpty || (item.photo != nil && !rememberPhoto)
+    }
 
     var body: some View {
         NavigationStack {
@@ -694,35 +731,68 @@ struct ItemEditSheet: View {
                     Text("Ohne eigenes Emoji wird das Symbol passend zum Namen gewählt.")
                 }
                 AmountSection(amount: $amount)
+                if model.listsOnActiveServer.count > 1 { listSection }
+                if item.photo != nil { photoSection }
             }
             .navigationTitle("Artikel bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 text = item.text
                 amount = item.amount ?? ""
+                targetCode = model.activeCode ?? ""
+                rememberPhoto = model.isRemembered(item)
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Abbrechen") { dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Speichern") {
-                        let value = text
-                        let units = amount
-                        Task {
-                            await model.edit(item, text: value, amount: units)
-                            if model.errorMessage == nil { dismiss() }
-                        }
-                    }
-                    .disabled(text.trimmed.isEmpty || model.isBusy)
+                    Button(LocalizedStringKey(target == nil ? "Speichern" : "Verschieben")) { save() }
+                        .disabled(!valid || model.isBusy)
                 }
             }
             .sheet(isPresented: $showEmoji) {
                 EmojiPickerSheet { emoji in text = emoji + " " + text }
             }
-            .errorAlert()
+            .dialogHost()
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
+    }
+
+    private var listSection: some View {
+        Section {
+            Picker("Liste", selection: $targetCode) {
+                ForEach(model.listsOnActiveServer) { entry in
+                    Text(verbatim: entry.name).tag(entry.code)
+                }
+            }
+        }
+    }
+
+    private var photoSection: some View {
+        Section {
+            Toggle(LocalizedStringKey(target == nil ? "Foto für später merken" : "Foto auf der Zielliste merken"), isOn: $rememberPhoto)
+        } footer: {
+            if target != nil {
+                Text("Die Fotobibliothek der bisherigen Liste bleibt erhalten.")
+            } else {
+                Text("Ein gemerktes Foto braucht eine Beschriftung.")
+            }
+        }
+    }
+
+    private func save() {
+        let value = text
+        let units = amount
+        let remember = item.photo == nil ? nil : rememberPhoto
+        Task {
+            if let target {
+                if await model.move(item, to: target, text: value, amount: units, rememberPhoto: remember) { dismiss() }
+            } else {
+                await model.edit(item, text: value, amount: units, rememberPhoto: remember)
+                if model.errorMessage == nil { dismiss() }
+            }
+        }
     }
 }
 

@@ -19,7 +19,7 @@ final class ListQueue {
 
     private(set) var snapshot: OfflineSnapshot?
     private(set) var ops: [PendingOp] = []
-    /// The saved copy of this local list cannot be read: it is left untouched, changes are refused.
+    /// The saved copy of this list cannot be read: it is left untouched, changes are refused.
     private(set) var unreadable = false
 
     private var nextTempId = -1
@@ -116,7 +116,7 @@ final class ListQueue {
                     pausedUntil = Date().addingTimeInterval(TimeInterval(seconds))
                     report.pausedSeconds = seconds
                     return report
-                case .offline, .wrongServer, .cancelled, .listGone:
+                case .offline, .wrongServer, .untrusted, .cancelled, .listGone:
                     throw error
                 case .other:
                     // The server refuses this change: retrying will not help.
@@ -154,8 +154,8 @@ final class ListQueue {
         case .add(let clientId, let text, let author, let done, let whole, let amount):
             let response = try await client.addItems(text, author: author, single: whole == true, amount: amount)
             return added(clientId, response.created.first, done: done)
-        case .addWithPhoto(let clientId, let photo, let author, let done):
-            let response = try await client.addPhotoItem(photoID: photo.id, author: author)
+        case .addWithPhoto(let clientId, let photo, let author, let done, let text, let amount):
+            let response = try await client.addPhotoItem(photoID: photo.id, author: author, text: text, amount: amount)
             return added(clientId, response.created.first, done: done)
         case .addPhoto(let clientId, let photo, let text, let author, let remember, let done, let amount):
             return try await sendPhoto(client, photo, text: text, author: author, remember: remember, amount: amount) { item in
@@ -170,8 +170,14 @@ final class ListQueue {
             }
         case .setDone(let id, let done):
             try await client.setDone(itemID: id, done: done)
-        case .edit(let id, let text, let amount):
-            try await client.editItem(itemID: id, text: text, amount: amount)
+        case .edit(let id, let text, let amount, let persist):
+            do {
+                try await client.editItem(itemID: id, text: text, amount: amount, persist: persist)
+            } catch AppError.server("photo_limit") where persist == true {
+                // One request holds all changes: save the text and amount without remembering.
+                if text != nil || amount != nil { try await client.editItem(itemID: id, text: text, amount: amount, persist: nil) }
+                return Sent(photoLimit: true)
+            }
         case .delete(let id):
             try await client.deleteItem(itemID: id)
         case .clearDone:
@@ -180,6 +186,8 @@ final class ListQueue {
             try await client.moveItem(itemID: id, after: after)
         case .rename(let name):
             try await client.renameList(name)
+        case .relabel(let photoId, let label):
+            try await client.renamePhoto(photoID: photoId, label: label)
         case .forget(let photoId):
             try await client.forgetPhoto(photoID: photoId)
         }

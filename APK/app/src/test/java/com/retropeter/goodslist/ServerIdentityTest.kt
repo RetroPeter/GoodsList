@@ -9,6 +9,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
 import io.ktor.http.headersOf
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -195,6 +196,33 @@ class ServerIdentityTest {
         assertThrows(NotGoodsListException::class.java) { kotlinx.coroutines.runBlocking { client.list() } }
         assertNothingSecret("replaced server", requests)
         client.close()
+    }
+
+    @Test fun aRedirectNeverCarriesTheCodeToAnotherServer() = runTest {
+        for ((target, followed) in listOf(
+            "https://list.example:6060/list2" to true, "https://other.example/list" to false,
+            "https://list.example:4040/list" to false, "http://list.example:6060/list" to false,
+        )) {
+            val urls = mutableListOf<String>()
+            val client = GoodsListClient(food.identity.apiUrl, food.identity.code, MockEngine.create {
+                addHandler {
+                    urls += it.url.toString()
+                    when (it.url.encodedPath) {
+                        "/info" -> reply(oldServer)
+                        "/list2" -> reply("""{"name":"Food","items":[],"photos":[],"revision":1}""")
+                        else -> respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, target))
+                    }
+                }
+            })
+            val error = runCatching { client.list() }.exceptionOrNull()
+            assertEquals(target, followed, error == null)
+            if (!followed) {
+                assertEquals(target, AppError.NotGoodsList, error!!.toAppError())
+                assertEquals(listOf("https://list.example:6060/info", "https://list.example:6060/list"), urls)
+            }
+            client.close()
+        }
+        assertTrue(ShareLinks.isSameServer(Url("http://nas.local:8080/list"), Url("https://nas.local/list")))
     }
 
     @Test fun aBusyServerIsNotAStranger() = runTest {

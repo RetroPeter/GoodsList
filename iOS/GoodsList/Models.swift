@@ -38,6 +38,8 @@ struct Membership: Codable, Identifiable, Hashable {
     var name: String
     /// Kept only on this device (no server). Optional: older saved lists and server answers lack it.
     var local: Bool? = nil
+    /// Address of its server. Optional: lists saved up to 1.5.6 lack it, they share one server.
+    var server: String? = nil
     var id: String { code }
     var isLocal: Bool { local == true }
 }
@@ -61,7 +63,7 @@ struct ItemPhoto: Codable, Hashable {
 }
 
 struct ShoppingItem: Identifiable, Codable, Hashable {
-    let id: Int
+    var id: Int
     var text: String
     var emoji: String?
     var createdAt: Int?
@@ -70,6 +72,12 @@ struct ShoppingItem: Identifiable, Codable, Hashable {
     var photo: ItemPhoto?
     /// Optional amount ("2 kg"); part of the duplicate check.
     var amount: String?
+
+    /// Emoji and text, as they are typed.
+    var displayText: String { [emoji, text].compactMap { $0 }.joined(separator: " ") }
+
+    /// For an edit: nil = unchanged (keeps the emoji too), else the new text.
+    func changedText(_ new: String) -> String? { new.trimmed == text ? nil : new.trimmed }
 }
 
 struct RememberedPhoto: Identifiable, Codable, Hashable {
@@ -104,6 +112,12 @@ struct APIInfo: Decodable {
     let apiUrl: String?
     let shareUrl: String?
     let wordsHash: String?
+    /// Nil = the server has no privacy notice.
+    let privacy: Privacy?
+
+    struct Privacy: Decodable {
+        let hash: String
+    }
 
     /// Servers without a name are known by the word list only GoodsList announces.
     var isGoodsList: Bool {
@@ -147,6 +161,14 @@ struct EmojiEntry: Decodable, Identifiable, Hashable {
 
 struct EmojiCatalog: Decodable {
     let emojis: [EmojiEntry]
+}
+
+struct TransferRequest: Encodable {
+    let operationId: UUID
+    let expected: ShoppingItem
+    let text: String?
+    let persist: Bool?
+    let amount: String?
 }
 
 struct APIErrorBody: Decodable {

@@ -12,6 +12,7 @@ import ssl
 import subprocess
 import sys
 import threading
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -227,8 +228,27 @@ def test_public_http_is_refused(capsys):
 
 def test_redirect_to_public_http_is_refused(server):
     base, _ = server
-    with pytest.raises(glist.CliError, match="needs https"):
+    with pytest.raises(glist.NotGoodsList, match="redirects to"):
         glist.Client(f"{base}/redirect", CODE).info()
+
+
+@pytest.mark.parametrize("old,new,same", [
+    ("https://a.example/list", "https://a.example/other", True),
+    ("http://nas.local/list", "https://nas.local/list", True),
+    ("https://a.example/list", "https://A.example:443/list", True),
+    ("https://a.example/list", "https://b.example/list", False),
+    ("http://nas.local:4040/list", "http://nas.local:6060/list", False),
+    ("https://nas.local/list", "http://nas.local/list", False),
+])
+def test_redirects_stay_on_the_server(old, new, same):
+    assert glist.is_same_server(old, new) is same
+
+
+def test_a_redirect_never_carries_the_code_away(server):
+    base, seen = server
+    with pytest.raises(glist.NotGoodsList):
+        glist.open_url(urllib.request.Request(f"{base}/redirect/list"), 5)
+    assert seen == ["/redirect/list"]
 
 
 # --- JPEG metadata stripping ------------------------------------------------

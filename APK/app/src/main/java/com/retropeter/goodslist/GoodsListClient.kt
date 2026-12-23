@@ -8,9 +8,11 @@ import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.RedirectResponseException
 import io.ktor.client.plugins.ResponseException
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.plugin
+import io.ktor.client.request.HttpSendPipeline
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -22,6 +24,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
 import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
@@ -99,6 +102,8 @@ class GoodsListClient(baseUrl: String, private val code: String?, suppliedEngine
             // (item gone, image gone) stay plain ResponseExceptions.
             handleResponseExceptionWithRequest { cause, request ->
                 if (InfoRequest in request.attributes) return@handleResponseExceptionWithRequest
+                // Not followed, see ShareLinks.isSameServer.
+                if (cause is RedirectResponseException) throw NotGoodsListException()
                 val e = cause as? ClientRequestException ?: return@handleResponseExceptionWithRequest
                 val status = e.response.status
                 if (status != HttpStatusCode.NotFound && status != HttpStatusCode.Conflict) {
@@ -126,6 +131,10 @@ class GoodsListClient(baseUrl: String, private val code: String?, suppliedEngine
     private val identifying = Mutex()
 
     init {
+        // Every single request, redirects included: a list code never moves on to another server.
+        http.sendPipeline.intercept(HttpSendPipeline.Before) {
+            if (!ShareLinks.isSameServer(Url(baseUrl), context.url.build())) throw NotGoodsListException()
+        }
         http.plugin(HttpSend).intercept { request ->
             if (InfoRequest in request.attributes) return@intercept execute(request)
             if (!identified) identifying.withLock { if (!identified) info() }

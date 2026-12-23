@@ -1,5 +1,7 @@
 package com.retropeter.goodslist
 
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
 import java.net.URI
 import java.net.URLDecoder
 
@@ -164,6 +166,11 @@ object ShareLinks {
         if (scheme == "http" && !isLocalHost(host)) return null
         return url
     }
+
+    /** Whether a redirect stays on the server: same address, or the step from http to https. */
+    fun isSameServer(from: Url, to: Url): Boolean = from.host.equals(to.host, ignoreCase = true) &&
+        if (from.protocol == to.protocol) from.port == to.port
+        else from.protocol == URLProtocol.HTTP && to.protocol == URLProtocol.HTTPS
 
     /**
      * Hosts for which plain http is acceptable: local network only (loopback,

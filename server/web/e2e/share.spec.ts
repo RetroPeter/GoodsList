@@ -104,6 +104,27 @@ test("share dialog builds plain and bundle links, receiver picks lists", async (
   await expect(known.getByRole("checkbox")).toHaveCount(0);
 });
 
+test("a link for two lists adds both of them", async ({ browser }) => {
+  const alice = await (await browser.newContext()).newPage();
+  await start(alice, "Alice");
+  await newList(alice, "Food", true);
+  await newList(alice, "Clothes", false);
+  await alice.getByRole("button", { name: "Teilen", exact: true }).click();
+  const field = alice
+    .getByRole("dialog", { name: "Teilen" })
+    .getByLabel("Link", { exact: true });
+  await expect(field).toHaveValue(/#b[0-9a-z]{26}$/);
+  const bob = await (await browser.newContext()).newPage();
+  await start(bob, "Bob", await field.inputValue());
+  const join = bob.getByRole("dialog", { name: "Listen beitreten" });
+  await expect(join.getByRole("checkbox")).toHaveCount(2);
+  await join.getByRole("button", { name: "Beitreten", exact: true }).click();
+  await expect(join).toHaveCount(0);
+  await expect(bob.locator(".side-list-name")).toHaveText(["Clothes", "Food"]);
+  await bob.reload();
+  await expect(bob.locator(".side-list-name")).toHaveText(["Clothes", "Food"]);
+});
+
 test("unknown bundle link reports an expired or invalid link", async ({
   page,
 }) => {

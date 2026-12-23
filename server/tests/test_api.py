@@ -854,3 +854,29 @@ async def test_move_items_shared_order(client):
     assert (await client.post(f"/items/999999/move", json={"after": None}, headers=h(code))).status_code == 404
     other = await new_list(client)
     assert (await client.post(f"/items/{a}/move", json={"after": None}, headers=h(other))).status_code == 404
+
+
+async def test_more_than_50_items_are_refused_not_cut(client):
+    code = await new_list(client)
+    r = await client.post("/items", json={"text": ",".join(f"w{i}x" for i in range(50))}, headers=h(code))
+    assert len(r.json()["created"]) == 50
+    r = await client.post("/items", json={"text": ",".join(f"v{i}x" for i in range(51))}, headers=h(code))
+    assert (r.status_code, r.json()) == (400, {"detail": "too_many_items"})
+    assert len((await client.get("/list", headers=h(code))).json()["items"]) == 50
+
+
+async def test_invalid_values_are_no_server_errors(client):
+    code = await new_list(client)
+    big = 10**20
+    for method, path, body in (
+        ("DELETE", f"/items/{big}", None), ("PATCH", f"/items/{big}", {"done": True}),
+        ("POST", "/items", {"photo_id": big}), ("POST", f"/items/{big}/move", {"after": None}),
+        ("DELETE", f"/photos/{big}", None), ("PATCH", f"/photos/{big}", {"label": "x"}),
+    ):
+        assert (await client.request(method, path, json=body, headers=h(code))).status_code == 422, path
+    # Half an emoji (cut by a length limit) and NUL are left out.
+    raw = {**h(code), "Content-Type": "application/json"}
+    r = await client.post("/items", content='{"text":"Pizza\\ud83c","author":"Pat\\u0000"}', headers=raw)
+    assert (r.json()["created"][0]["text"], r.json()["created"][0]["author"]) == ("Pizza", "Pat")
+    assert (await client.post("/items", content='{"text":"\\ud83c"}', headers=raw)).status_code == 400
+    assert (await client.get("/%00")).status_code == 404
