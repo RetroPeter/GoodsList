@@ -62,6 +62,14 @@ class FollowedListsTest {
     @Test fun damagedJsonRecoversLegacyList() {
         assertEquals(listOf(a), FollowedLists.decode("{broken", a.identity.apiUrl, a.identity.code, a.name).lists)
     }
+    @Test fun aListWithAnAddressThatNeedsHttpsNowIsKept() {
+        for (url in listOf("http://0815nas:8000", "http://example.org", "http://192.168.1")) {
+            val old = a.copy(identity = a.identity.copy(apiUrl = url))
+            val saved = FollowedLists().upsert(b).upsert(old)
+            assertEquals(url, saved, FollowedLists.decode(Json.encodeToString(saved), "", null, ""))
+            assertEquals(url, listOf(old), FollowedLists.decode(null, "$url/", old.identity.code, old.name).lists)
+        }
+    }
     @Test fun addAllKeepsActiveAndSkipsDuplicates() {
         val a = FollowedList(ListIdentity("https://s", "a".repeat(26)), "A")
         val b = FollowedList(ListIdentity("https://s", "b".repeat(26)), "B")

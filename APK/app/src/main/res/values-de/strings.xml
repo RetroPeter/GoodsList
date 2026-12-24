@@ -167,6 +167,7 @@
     </plurals>
     <string name="error_unreachable">Server nicht erreichbar</string>
     <string name="error_not_goodslist">Dies ist kein GoodsList Server.</string>
+    <string name="error_https_required">Unverschlüsseltes http geht nur im eigenen Netz, diese Serveradresse braucht https. Tritt der Liste mit ihrem Code über https oder die IP-Adresse des Servers neu bei.</string>
     <string name="error_invalid_response">Unerwartete Antwort – Server-URL und Reverse-Proxy prüfen</string>
     <string name="error_http">Serverfehler (HTTP %d)</string>
     <string name="error_untrusted_certificate">Zertifikat nicht vertrauenswürdig</string>

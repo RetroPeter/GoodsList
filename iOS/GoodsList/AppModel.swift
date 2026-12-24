@@ -244,22 +244,20 @@ final class AppModel: ObservableObject {
 
     // MARK: - Server address
 
-    private static func url(_ address: String) -> URL? { Links.serverCandidates(address).first }
-
     /// The server of new lists, once one is in use.
-    private var savedServer: URL? { UserDefaults.standard.string(forKey: "serverAddress").flatMap(Self.url) }
+    private var savedServer: URL? { UserDefaults.standard.string(forKey: "serverAddress").flatMap(Links.savedServer) }
 
     /// The open list's server; without such a list the one of new lists.
     private var activeServer: URL? {
         guard let active = activeMembership, !active.isLocal else { return savedServer }
-        return active.server.flatMap(Self.url)
+        return active.server.flatMap(Links.savedServer)
     }
 
     /// Every server in use, the one of new lists first.
     var knownServers: [URL] {
         var servers = savedServer.map { [$0] } ?? []
         for list in memberships where !list.isLocal {
-            if let url = list.server.flatMap(Self.url), !servers.contains(url) { servers.append(url) }
+            if let url = list.server.flatMap(Links.savedServer), !servers.contains(url) { servers.append(url) }
         }
         return servers
     }
@@ -546,7 +544,7 @@ final class AppModel: ObservableObject {
     /// Adds lists of one server and opens the first of them.
     private func open(_ lists: [Membership]) async throws {
         // While no list is on a server, the first one decides where new lists go.
-        if !hasServerLists || !hasServer, let server = lists[0].server.flatMap(Self.url) { adopt(server: server) }
+        if !hasServerLists || !hasServer, let server = lists[0].server.flatMap(Links.savedServer) { adopt(server: server) }
         addMemberships(lists, activate: lists[0].code)
         joinCount += 1
         try await refresh()

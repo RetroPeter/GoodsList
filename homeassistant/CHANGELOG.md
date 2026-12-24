@@ -3,6 +3,7 @@
 ## 1.6.0
 
 - Apps and `glist`: The rule for where plain http may go is now word for word the same in every app, and every app tests it against the same list of addresses. Names without a dot count as local only when they start with a letter; an IPv4 address wrapped in IPv6 (`::ffff:192.168.1.5`) and addresses written as one number (`134744072`) or with leading zeros (`010.0.0.1`) do not.
+- Apps: A saved list whose server address needs https under this rule stays in the app. It shows the saved items and says that the address needs https; nothing is sent there.
 - The server itself is unchanged. The version jumps to 1.6.0: all RetroPeter projects carry the same number from now on.
 
 ## 1.5.7

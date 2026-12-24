@@ -16,6 +16,9 @@ sealed interface AppError {
     /** Another service answers at this address: nothing was sent there. */
     data object NotGoodsList : AppError
 
+    /** The saved address uses http outside the local network: nothing was sent there. */
+    data object HttpsRequired : AppError
+
     /** Answer that is not our JSON, e.g. a proxy catch-all page. */
     data object InvalidResponse : AppError
     data class Transfer(val failure: TransferFailure) : AppError
@@ -60,6 +63,7 @@ private fun Throwable.toPlainAppError(): AppError = when (this) {
     is TransferException -> AppError.Transfer(failure)
     is UnreadableListException -> AppError.LocalUnreadable
     is NotGoodsListException -> AppError.NotGoodsList
+    is HttpsRequiredException -> AppError.HttpsRequired
     is ListNotFoundException -> AppError.ListNotFound
     is PhotoLimitException -> AppError.PhotoLimit
     is PhotoNotFoundException -> AppError.PhotoGone

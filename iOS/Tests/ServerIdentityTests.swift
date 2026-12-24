@@ -97,6 +97,19 @@ final class ServerIdentityTests: XCTestCase {
         }
     }
 
+    func testASavedAddressThatNeedsHttpsStaysAndGetsNothing() async throws {
+        for address in ["http://0815nas:8000/", "http://example.org/", "http://192.168.1/"] {
+            XCTAssertTrue(Links.serverCandidates(address).isEmpty, address)
+            let url = try XCTUnwrap(Links.savedServer(address))
+            XCTAssertEqual(url.absoluteString, address)
+            let client = APIClient(baseURL: url, listCode: code, session: StubServer.session())
+            let reason = await failure { _ = try await client.fetchList() }
+            XCTAssertEqual(reason, .wrongServer, address)
+        }
+        XCTAssertTrue(StubServer.requests.isEmpty)
+        XCTAssertEqual(Links.savedServer("nas:8000")?.absoluteString, "https://nas:8000/")
+    }
+
     func testAStrangerGetsNothingAndIsNoLostList() async {
         for stranger in strangers {
             StubServer.requests = []

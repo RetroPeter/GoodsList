@@ -55,8 +55,14 @@ data class FollowedLists(
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
+        /**
+         * A saved address stays, even one [ShareLinks.httpUrl] accepts no longer: without it the
+         * list and its code would be gone. [GoodsListClient] sends nothing there and says why.
+         */
+        private fun savedUrl(apiUrl: String): String? = apiUrl.trim().trimEnd('/').ifEmpty { null }
+
         fun fromLegacy(apiUrl: String, code: String?, name: String): FollowedLists {
-            val url = ShareLinks.httpUrl(apiUrl) ?: return FollowedLists()
+            val url = savedUrl(apiUrl) ?: return FollowedLists()
             val normalized = code?.let(ShareLinks::normalizeCode) ?: return FollowedLists()
             return FollowedLists().upsert(FollowedList(ListIdentity(url, normalized), name))
         }
@@ -66,7 +72,7 @@ data class FollowedLists(
                 ?: return fromLegacy(apiUrl, code, name)
             val lists = decoded.lists.mapNotNull { list ->
                 if (list.identity.isLocal) return@mapNotNull list.takeIf { it.identity.code.isNotBlank() }
-                val url = ShareLinks.httpUrl(list.identity.apiUrl) ?: return@mapNotNull null
+                val url = savedUrl(list.identity.apiUrl) ?: return@mapNotNull null
                 val norm = ShareLinks.normalizeCode(list.identity.code) ?: return@mapNotNull null
                 list.copy(identity = ListIdentity(url, norm))
             }.distinctBy { it.identity }

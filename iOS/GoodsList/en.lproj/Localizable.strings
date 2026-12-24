@@ -221,3 +221,4 @@
 "Foto entfernt" = "Photo removed";
 "„%@“ entfernt" = "Removed “%@”";
 "Ein gemerktes Foto braucht eine Beschriftung." = "A saved photo needs a caption.";
+"Unverschlüsseltes http geht nur im eigenen Netz, diese Serveradresse braucht https. Tritt der Liste mit ihrem Code über https oder die IP-Adresse des Servers neu bei." = "Plain http only works in your own network, this server address needs https. Join the list again with its code, using https or the IP address of the server.";

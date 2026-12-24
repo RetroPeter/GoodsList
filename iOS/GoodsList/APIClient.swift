@@ -161,6 +161,7 @@ struct APIClient {
 
     /// One request; a refused certificate becomes an error of its own.
     private func exchange(_ request: URLRequest, upload: Data? = nil) async throws -> (Data, URLResponse) {
+        guard Links.cleanBase(baseURL) != nil else { throw AppError.httpsRequired }
         do {
             if let upload { return try await session.upload(for: request, from: upload) }
             return try await session.data(for: request)
@@ -384,6 +385,8 @@ enum AppError: LocalizedError {
     case offline
     /// Another service answers at this address: nothing was sent there.
     case notGoodsList
+    /// A saved address outside the local network without https: nothing was sent there.
+    case httpsRequired
     /// The certificate, when the user may decide to trust it.
     case untrustedCertificate(ServerCert?)
     /// 429: too many requests; try again in `seconds`.
@@ -397,6 +400,8 @@ enum AppError: LocalizedError {
             return Self.offlineMessage
         case .notGoodsList:
             return loc("Dies ist kein GoodsList Server.")
+        case .httpsRequired:
+            return loc("Unverschlüsseltes http geht nur im eigenen Netz, diese Serveradresse braucht https. Tritt der Liste mit ihrem Code über https oder die IP-Adresse des Servers neu bei.")
         case .untrustedCertificate:
             return loc("Das Zertifikat des Servers ist nicht vertrauenswürdig.")
         case .invalidURL:
@@ -444,7 +449,7 @@ enum AppError: LocalizedError {
 enum SyncFailure: Equatable {
     /// No connection (or the server is unreachable): keep the changes, retry later.
     case offline
-    /// Another service answers at the saved address: keep the changes and the list, retry later.
+    /// Another service answers at the saved address, or it needs https now: keep the changes and the list, retry later.
     case wrongServer
     /// The server's certificate is not trusted: keep the changes and the list, retry later.
     case untrusted
@@ -462,6 +467,7 @@ enum SyncFailure: Equatable {
             return urlError.code == .cancelled ? .cancelled : .offline
         }
         if case AppError.notGoodsList = error { return .wrongServer }
+        if case AppError.httpsRequired = error { return .wrongServer }
         if case AppError.untrustedCertificate = error { return .untrusted }
         if case AppError.rateLimited(let seconds) = error { return .rateLimited(seconds: seconds) }
         if case AppError.server(let detail) = error, detail == "list_not_found" { return .listGone }

@@ -235,4 +235,19 @@ class ServerIdentityTest {
             client.close()
         }
     }
+
+    @Test fun aSavedAddressThatNeedsHttpsGetsNothingAndSaysWhy() = runTest {
+        val requests = mutableListOf<HttpRequestData>()
+        val saved = FollowedLists().upsert(food.copy(identity = food.identity.copy(apiUrl = "http://0815nas:8000")))
+        withVm(saved, MemoryOffline(), requests, { reply(oldServer) }) { vm, store ->
+            vm.connect()
+            advanceTimeBy(5_000)
+            assertEquals(AppError.HttpsRequired, vm.state.value.error)
+            vm.add("Milk")
+            advanceTimeBy(60_000)
+            assertEquals(1, vm.state.value.pendingChanges)
+            assertEquals(saved, store.followedLists)
+        }
+        assertEquals(emptyList<HttpRequestData>(), requests)
+    }
 }

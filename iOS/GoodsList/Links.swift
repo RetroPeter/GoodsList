@@ -66,8 +66,20 @@ enum Links {
         return old == new ? port(from) == port(to) : old == "http" && new == "https"
     }
 
-    /// http(s) address without query/fragment and with exactly one trailing slash.
+    /// `normalized`, but plain http only for the local network; every other server needs https.
     static func cleanBase(_ url: URL) -> URL? {
+        guard let base = normalized(url), base.scheme == "https" || isLocalHost(base.host ?? "") else { return nil }
+        return base
+    }
+
+    /// A saved address stays, even one `cleanBase` accepts no longer: without it the list would
+    /// be cut off from its copy. `APIClient` sends nothing there and says why.
+    static func savedServer(_ address: String) -> URL? {
+        serverCandidates(address).first ?? URL(string: address.trimmed).flatMap(normalized)
+    }
+
+    /// http(s) address without query/fragment and with exactly one trailing slash.
+    private static func normalized(_ url: URL) -> URL? {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let scheme = components.scheme?.lowercased(),
               scheme == "http" || scheme == "https",
@@ -75,8 +87,6 @@ enum Links {
               components.user == nil, components.password == nil else {
             return nil
         }
-        // Plain http only for the local network; every other server needs https.
-        if scheme == "http" && !isLocalHost(host) { return nil }
         components.scheme = scheme
         components.host = host.lowercased()
         components.query = nil

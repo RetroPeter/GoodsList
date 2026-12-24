@@ -46,6 +46,9 @@ const val AMOUNT_HEADER = "X-GoodsList-Amount"
 /** Something answers at this address, but it is no GoodsList server. */
 class NotGoodsListException : Exception("not a GoodsList server")
 
+/** A saved address outside the local network without https: nothing was sent there. */
+class HttpsRequiredException : Exception("https required")
+
 /** Marks GET /info: sent without a list code and before the server is known. */
 private val InfoRequest = AttributeKey<Unit>("GoodsListInfo")
 
@@ -131,8 +134,10 @@ class GoodsListClient(baseUrl: String, private val code: String?, suppliedEngine
     private val identifying = Mutex()
 
     init {
-        // Every single request, redirects included: a list code never moves on to another server.
+        // Every single request, redirects included: never plain http outside the local network,
+        // and a list code never moves on to another server.
         http.sendPipeline.intercept(HttpSendPipeline.Before) {
+            if (ShareLinks.httpUrl(baseUrl) == null) throw HttpsRequiredException()
             if (!ShareLinks.isSameServer(Url(baseUrl), context.url.build())) throw NotGoodsListException()
         }
         http.plugin(HttpSend).intercept { request ->
