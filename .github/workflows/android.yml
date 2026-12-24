@@ -1,5 +1,5 @@
-name: Android
-run-name: Android ${{ github.ref_type == 'tag' && github.ref_name || format('check ({0})', github.ref_name) }}
+name: GoodsList Android
+run-name: ${{ github.ref_type == 'tag' && format('Version {0}', github.ref_name) || github.ref_name }} - GoodsList Android
 
 # Push / PR touching APK/ -> lint, unit tests, debug build
 # Manual run              -> lint, unit tests, debug build

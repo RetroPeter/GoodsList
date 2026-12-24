@@ -1,5 +1,5 @@
-name: Home Assistant add-on
-run-name: Home Assistant add-on ${{ github.ref_name }}
+name: GoodsList Home Assistant
+run-name: Version ${{ github.ref_name }} - GoodsList Home Assistant
 
 # Release tag vX.Y.Z -> ghcr.io/retropeter/goodslist-addon:X.Y.Z
 # X.Y.Z must match "version" in homeassistant/config.yaml: Home Assistant

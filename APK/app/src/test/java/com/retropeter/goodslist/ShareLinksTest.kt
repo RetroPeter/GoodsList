@@ -1,10 +1,35 @@
 package com.retropeter.goodslist
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.File
 
 class ShareLinksTest {
+
+    /** The same file lies in every project: all apps decide alike where http may go. */
+    @Test
+    fun sharedServerAddresses() {
+        val list = Json.parseToJsonElement(File("../../testdata/server-addresses.json").readText()).jsonObject
+        for (case in list.getValue("hosts").jsonArray.map { it.jsonObject }) {
+            val host = case.getValue("host").jsonPrimitive.content
+            assertEquals(host, case.getValue("local").jsonPrimitive.boolean, ShareLinks.isLocalHost(host))
+        }
+        for (case in list.getValue("urls").jsonArray.map { it.jsonObject }) {
+            val url = case.getValue("url").jsonPrimitive.content
+            assertEquals(url, case.getValue("allowed").jsonPrimitive.boolean, ShareLinks.httpUrl(url) != null)
+        }
+        for (case in list.getValue("candidates").jsonArray.map { it.jsonObject }) {
+            val input = case.getValue("input").jsonPrimitive.content
+            val urls = case.getValue("urls").jsonArray.map { it.jsonPrimitive.content }
+            assertEquals(input, urls, ShareLinks.serverCandidates(input).orEmpty())
+        }
+    }
 
     // 26 symbols of the Crockford alphabet.
     private val code = "7kq2m9xdabcdefgh0123456789"

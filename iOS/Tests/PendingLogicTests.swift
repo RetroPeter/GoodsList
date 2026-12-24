@@ -224,6 +224,35 @@ final class ServerAddressTests: XCTestCase {
     }
 }
 
+/// The same file lies in every project: all apps decide alike where http may go.
+final class SharedServerAddressTests: XCTestCase {
+    private struct Cases: Decodable {
+        struct Host: Decodable { let host: String; let local: Bool }
+        struct Address: Decodable { let url: String; let allowed: Bool }
+        struct Candidate: Decodable { let input: String; let urls: [String] }
+        let hosts: [Host]
+        let urls: [Address]
+        let candidates: [Candidate]
+    }
+
+    func testAllAppsDecideAlike() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../testdata/server-addresses.json")
+        let cases = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: file))
+        for c in cases.hosts {
+            XCTAssertEqual(Links.isLocalHost(c.host), c.local, c.host)
+        }
+        for c in cases.urls {
+            XCTAssertEqual(URL(string: c.url).flatMap(Links.cleanBase) != nil, c.allowed, c.url)
+        }
+        for c in cases.candidates {
+            // the app keeps one slash at the end of an address
+            let found = Links.serverCandidates(c.input).map { String($0.absoluteString.dropLast()) }
+            XCTAssertEqual(found, c.urls, c.input)
+        }
+    }
+}
+
 final class AmountTests: XCTestCase {
     func testDecimalCommaDoesNotSplit() {
         XCTAssertEqual(PendingLogic.splitText("1,5 l Milk, Bread,0,5 kg; Eggs"), ["1,5 l Milk", "Bread", "0,5 kg", "Eggs"])

@@ -90,9 +90,10 @@ enum Links {
     /// Hosts for which plain http is acceptable: loopback, private and
     /// link-local ranges, CGNAT (Tailscale), `.local`/`.lan`/`.home.arpa`/
     /// `.internal` names and single-label names. Literal addresses are
-    /// parsed, never resolved.
+    /// parsed, never resolved. The rule and its cases are shared by all apps
+    /// (`testdata/server-addresses.json`).
     static func isLocalHost(_ rawHost: String) -> Bool {
-        var host = rawHost.trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
+        var host = rawHost.trimmed.trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
         while host.hasSuffix(".") { host.removeLast() }
         if host.isEmpty { return false }
         if host.contains(":") {
@@ -102,16 +103,22 @@ enum Links {
             return (value & 0xfe00) == 0xfc00 || (value & 0xffc0) == 0xfe80
         }
         let parts = host.split(separator: ".", omittingEmptySubsequences: false)
-        if parts.count == 4, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isASCII) && $0.allSatisfy(\.isNumber) }) {
-            let n = parts.compactMap { Int($0) }
-            guard n.count == 4, n.allSatisfy({ (0...255).contains($0) }) else { return false }
+        if let first = parts.last?.first, first.isASCII, first.isNumber {
+            // An IPv4 address is four decimal parts without leading zeros. Anything else that
+            // ends in a number (134744072, 0x08080808, 192.168.1) is an address in disguise.
+            let n = parts.compactMap { part -> Int? in
+                let decimal = !part.isEmpty && part.allSatisfy { $0.isASCII && $0.isNumber }
+                return decimal && (part == "0" || !part.hasPrefix("0")) ? Int(part) : nil
+            }
+            guard parts.count == 4, n.count == 4, n.allSatisfy({ (0...255).contains($0) }) else { return false }
             return n[0] == 10 || n[0] == 127
                 || (n[0] == 172 && (16...31).contains(n[1]))
                 || (n[0] == 192 && n[1] == 168)
                 || (n[0] == 169 && n[1] == 254)
                 || (n[0] == 100 && (64...127).contains(n[1]))
         }
-        return parts.count == 1 || [".local", ".lan", ".home.arpa", ".internal"].contains { host.hasSuffix($0) }
+        if parts.count == 1 { return host.first.map { $0.isASCII && $0.isLetter } ?? false }
+        return [".local", ".lan", ".home.arpa", ".internal"].contains { host.hasSuffix($0) }
     }
 
     /// Where iOS lets an app accept a certificate of its own: addresses and names of the local

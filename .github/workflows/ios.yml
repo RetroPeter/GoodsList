@@ -1,5 +1,5 @@
-name: iOS build
-run-name: iOS build check (${{ github.ref_name }})
+name: GoodsList iOS
+run-name: ${{ github.ref_type == 'tag' && format('Version {0}', github.ref_name) || github.ref_name }} - GoodsList iOS
 
 on:
   push:
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    # Same Xcode as the TestFlight build (iOS-Store), so this checks what ships.
+    # Same Xcode as the TestFlight build (GoodsList iOS Store), so this checks what ships.
     runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -1,5 +1,5 @@
-name: Docker image
-run-name: Docker image ${{ github.ref_name }}
+name: GoodsList Server
+run-name: Version ${{ github.ref_name }} - GoodsList Server
 
 # Tag vX.Y.Z -> ghcr.io/retropeter/goodslist:X.Y.Z and :latest
 # Tag vX.Y.Z-alpha.N (pre-release) -> :X.Y.Z-alpha.N (never :latest)

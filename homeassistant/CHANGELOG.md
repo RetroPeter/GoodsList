@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- Apps and `glist`: The rule for where plain http may go is now word for word the same in every app, and every app tests it against the same list of addresses. Names without a dot count as local only when they start with a letter; an IPv4 address wrapped in IPv6 (`::ffff:192.168.1.5`) and addresses written as one number (`134744072`) or with leading zeros (`010.0.0.1`) do not.
+- The server itself is unchanged. The version jumps to 1.6.0: all RetroPeter projects carry the same number from now on.
+
 ## 1.5.7
 
 - iOS: Items can be moved to another list, with undo, as on the web and on Android.

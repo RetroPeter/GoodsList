@@ -53,7 +53,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.5.7"
+VERSION = "1.6.0"
 LIST_HEADER = "X-GoodsList-List"
 TIMEOUT = 15
 # The server holds /events up to GOODSLIST_LONG_POLL_SECONDS (25 s by
@@ -169,13 +169,25 @@ LOCAL_SUFFIXES = (".local", ".lan", ".home.arpa", ".internal")
 
 
 def is_local_host(host: str) -> bool:
-    """Whether plain http is acceptable for this host."""
-    host = host.lower().rstrip(".")
+    """Whether plain http is acceptable for this host.
+
+    The rule and its cases are shared by all apps (testdata/server-addresses.json).
+    """
+    host = host.strip().lower()
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
+    host = host.rstrip(".")
     try:
-        address = ipaddress.ip_address(host)
+        # the zone of a link-local address (fe80::1%eth0) does not change where it lies
+        address = ipaddress.ip_address(host.partition("%")[0] if ":" in host else host)
     except ValueError:
-        return bool(host) and ("." not in host or host.endswith(LOCAL_SUFFIXES))
-    return any(address in network for network in LOCAL_NETWORKS)
+        if "." in host:
+            # a name that ends in a number (192.168.1, 010.0.0.1) is an address in disguise
+            return not host.rsplit(".", 1)[1][:1].isdigit() and host.endswith(LOCAL_SUFFIXES)
+        return host[:1].isascii() and host[:1].isalpha()
+    # an IPv4 address wrapped in IPv6 (::ffff:10.0.0.1) is not local
+    mapped = address.version == 6 and address.ipv4_mapped is not None
+    return not mapped and any(address in network for network in LOCAL_NETWORKS)
 
 
 class LocalHTTPHandler(urllib.request.HTTPHandler):

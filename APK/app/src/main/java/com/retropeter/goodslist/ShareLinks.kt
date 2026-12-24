@@ -176,7 +176,8 @@ object ShareLinks {
      * Hosts for which plain http is acceptable: local network only (loopback,
      * private and link-local ranges, CGNAT/Tailscale, `.local`/`.lan`/
      * `.home.arpa` names, single-label names). Literal addresses are parsed
-     * here, never resolved. Everything else needs https.
+     * here, never resolved. Everything else needs https. The rule and its
+     * cases are shared by all apps (`testdata/server-addresses.json`).
      */
     fun isLocalHost(rawHost: String): Boolean {
         val host = rawHost.trim().removeSurrounding("[", "]").lowercase().trimEnd('.')
@@ -188,18 +189,23 @@ object ShareLinks {
             return (first and 0xfe00) == 0xfc00 || (first and 0xffc0) == 0xfe80
         }
         val parts = host.split('.')
-        if (parts.size == 4 && parts.all { p -> p.isNotEmpty() && p.all(Char::isDigit) }) {
-            val n = parts.map { it.toIntOrNull() ?: return false }
-            if (n.any { it !in 0..255 }) return false
+        if (parts.last().firstOrNull()?.let { it in '0'..'9' } == true) {
+            // An IPv4 address is four decimal parts without leading zeros. Anything else that
+            // ends in a number (134744072, 0x08080808, 192.168.1) is an address in disguise.
+            val n = parts.map { if (IPV4_PART.matches(it)) it.toInt() else return false }
+            if (n.size != 4 || n.any { it > 255 }) return false
             return n[0] == 10 || n[0] == 127 ||
                 (n[0] == 172 && n[1] in 16..31) ||
                 (n[0] == 192 && n[1] == 168) ||
                 (n[0] == 169 && n[1] == 254) ||
                 (n[0] == 100 && n[1] in 64..127)
         }
-        return parts.size == 1 || host.endsWith(".local") || host.endsWith(".lan") ||
+        if (parts.size == 1) return host[0] in 'a'..'z'
+        return host.endsWith(".local") || host.endsWith(".lan") ||
             host.endsWith(".home.arpa") || host.endsWith(".internal")
     }
+
+    private val IPV4_PART = Regex("0|[1-9][0-9]{0,2}")
 
     private fun queryParameter(rawQuery: String?, name: String): String? {
         rawQuery ?: return null

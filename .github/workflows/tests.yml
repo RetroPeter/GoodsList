@@ -1,5 +1,5 @@
-name: Tests
-run-name: Tests (${{ github.ref_name }})
+name: GoodsList Tests
+run-name: ${{ github.ref_type == 'tag' && format('Version {0}', github.ref_name) || github.ref_name }} - GoodsList Tests
 
 on:
   push:

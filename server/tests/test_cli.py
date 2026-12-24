@@ -219,6 +219,13 @@ def test_public_hosts(host):
     assert not glist.is_local_host(host)
 
 
+def test_shared_server_addresses():
+    """The same file lies in every project: all apps decide alike where http may go."""
+    shared = Path(__file__).resolve().parents[2] / "testdata" / "server-addresses.json"
+    for case in json.loads(shared.read_text(encoding="utf-8"))["hosts"]:
+        assert glist.is_local_host(case["host"]) == case["local"], case["host"]
+
+
 def test_public_http_is_refused(capsys):
     code, _, err = run_glist(capsys, "--url", "http://list.example.org", "--code", CODE, "ls")
     assert code == 1 and "needs https" in err
