@@ -23,7 +23,7 @@ Native iOS app (SwiftUI, iOS 17+) for your own [GoodsList server](https://github
 ## Build and run
 
 1. Open `GoodsList.xcodeproj` in Xcode 15 or newer.
-2. Select the target **GoodsList** → *Signing & Capabilities* → choose your team and, if needed, change the bundle identifier (`com.retropeter.goodslist`) to your own.
+2. Select the target **GoodsList** → *Signing & Capabilities* → choose your team and, if needed, change the bundle identifier (`de.retropeter.goodslist`) to your own.
 3. Run on your iPhone or the simulator. With a free Apple ID the app runs on your own device, but must be reinstalled from Xcode every 7 days; the App Store version has no such limit.
 
 On the first screen enter the address of your server (for example `https://list.example.org`) and create or join a list. Without `http(s)://` the app tries `https://` first, then `http://`. Plain `http://` is accepted only for servers in your home network (`192.168.x.x:8080`, `*.local` and similar), every other server needs `https://`; iOS asks once for local network access.

@@ -3,7 +3,7 @@ import Security
 
 /// Stores list codes in the iOS keychain (a list code is the key to its list).
 enum KeychainStore {
-    private static let service = "com.retropeter.goodslist"
+    private static let service = "de.retropeter.goodslist"
 
     /// The keychain did not answer, e.g. before the first unlock after a restart.
     struct Failure: Error {

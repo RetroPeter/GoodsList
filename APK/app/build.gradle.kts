@@ -16,7 +16,7 @@ val appVersionCode = ((findProperty("VERSION_CODE") as? String)
     ?: versionFile.getProperty("VERSION_CODE")).toInt()
 
 android {
-    namespace = "com.retropeter.goodslist"
+    namespace = "de.retropeter.goodslist"
     // 37.2 is required by the pinned Compose 1.13.x / AndroidX versions.
     // targetSdk stays at 35 on purpose: raising it opts into new runtime
     // behavior, which is a separate decision.
@@ -25,7 +25,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.retropeter.goodslist"
+        applicationId = "de.retropeter.goodslist"
         minSdk = 26
         targetSdk = 35
         versionCode = appVersionCode

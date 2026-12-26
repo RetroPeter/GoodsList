@@ -5,11 +5,12 @@ enum Amount {
     static let maxLength = 20
 
     /// Chip order; German or English by the app language.
-    static let unitsDe = ["Stück", "g", "kg", "ml", "l", "Pck."]
-    static let unitsEn = ["pcs", "g", "kg", "ml", "l", "pack"]
+    static let unitsDe = ["Stück", "g", "kg", "ml", "l", "Pck.", "Glas", "Flasche"]
+    static let unitsEn = ["pcs", "g", "kg", "ml", "l", "pack", "jar", "bottle"]
 
+    /// In the language chosen in the app, as on Android and the web.
     static var units: [String] {
-        Locale.preferredLanguages.first?.hasPrefix("de") == true ? unitsDe : unitsEn
+        AppLanguage.current == .de ? unitsDe : unitsEn
     }
 
     /// "2" + kg → "2 kg"; "2 kg" + l → "2 l" (a second unit replaces the first).

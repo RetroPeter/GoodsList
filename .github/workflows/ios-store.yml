@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  BUNDLE_ID: com.retropeter.goodslist
+  BUNDLE_ID: de.retropeter.goodslist
 
 jobs:
   ipa:

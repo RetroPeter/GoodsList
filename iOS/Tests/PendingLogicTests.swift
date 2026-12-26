@@ -306,8 +306,21 @@ final class AmountTests: XCTestCase {
         XCTAssertEqual(Amount.withUnit("2 kg", "g"), "2 g")
         XCTAssertEqual(Amount.withUnit("1,5kg", "l"), "1,5 l")
         XCTAssertEqual(Amount.withUnit("1 Bündel", "kg"), "1 Bündel kg")
+        XCTAssertEqual(Amount.withUnit("2", "Glas"), "2 Glas")
+        XCTAssertEqual(Amount.withUnit("2 Glas", "Flasche"), "2 Flasche")
+        XCTAssertEqual(Amount.withUnit("1 jar", "bottle"), "1 bottle")
+        XCTAssertEqual(Amount.withUnit("3 Flasche", "Stück"), "3 Stück")
         XCTAssertEqual(Amount.change(" 2  kg ", old: "2 kg"), nil)
         XCTAssertEqual(Amount.change("", old: "2 kg"), "")
+    }
+
+    func testTheUnitsFollowTheLanguageOfTheApp() {
+        let saved = UserDefaults.standard.string(forKey: AppLanguage.storageKey)
+        defer { UserDefaults.standard.set(saved, forKey: AppLanguage.storageKey) }
+        UserDefaults.standard.set("en", forKey: AppLanguage.storageKey)
+        XCTAssertEqual(Amount.units.suffix(2), ["jar", "bottle"])
+        UserDefaults.standard.set("de", forKey: AppLanguage.storageKey)
+        XCTAssertEqual(Amount.units.suffix(2), ["Glas", "Flasche"])
     }
 }
 

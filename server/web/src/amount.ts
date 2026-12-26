@@ -1,7 +1,7 @@
 /** Quick-select units for the amount field, in the order the chips show them. */
 export const UNITS = {
-  de: ["Stück", "g", "kg", "ml", "l", "Pck."],
-  en: ["pcs", "g", "kg", "ml", "l", "pack"],
+  de: ["Stück", "g", "kg", "ml", "l", "Pck.", "Glas", "Flasche"],
+  en: ["pcs", "g", "kg", "ml", "l", "pack", "jar", "bottle"],
 } as const;
 
 export const MAX_AMOUNT = 20;

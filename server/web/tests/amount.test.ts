@@ -12,5 +12,9 @@ describe("amount units", () => {
     expect(withUnit("1 Bund", "kg")).toBe("1 Bund kg");
     expect(withUnit("1 Bündel", "kg")).toBe("1 Bündel kg");
     expect(withUnit("kg", "g")).toBe("g");
+    expect(withUnit("2", "Glas")).toBe("2 Glas");
+    expect(withUnit("2 Glas", "Flasche")).toBe("2 Flasche");
+    expect(withUnit("1 jar", "bottle")).toBe("1 bottle");
+    expect(withUnit("3 Flasche", "Stück")).toBe("3 Stück");
   });
 });
