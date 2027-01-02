@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -87,6 +89,8 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 internal fun AddDialog(
+    /** 1 = usual size; large text enlarges the whole mask. */
+    textScale: Float,
     isCurrent: () -> Boolean,
     words: List<Word>,
     library: List<LibraryPhoto>,
@@ -159,135 +163,145 @@ internal fun AddDialog(
         keyboard?.show()
     }
 
+    // Camera and gallery share one line; large text needs the room the usual padding takes.
+    val photoPadding = if (textScale > 1f) PaddingValues(horizontal = 12.dp, vertical = 8.dp) else ButtonDefaults.ContentPadding
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dialog_add_title)) },
+        title = { LargerText(textScale.eased(TITLE_SHARE)) { Text(stringResource(R.string.dialog_add_title)) } },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val image = preview
-                if (photo != null && image != null) {
-                    Box {
-                        Image(
-                            bitmap = image,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(200.dp)
-                                .clip(MaterialTheme.shapes.large),
-                        )
-                        FilledTonalIconButton(
-                            onClick = {
-                                photo = null
-                                preview = null
-                                rememberPhoto = false
-                            },
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(8.dp),
-                        ) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.photo_discard))
+            LargerText(textScale) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val image = preview
+                    if (photo != null && image != null) {
+                        Box {
+                            Image(
+                                bitmap = image,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(200.dp)
+                                    .clip(MaterialTheme.shapes.large),
+                            )
+                            FilledTonalIconButton(
+                                onClick = {
+                                    photo = null
+                                    preview = null
+                                    rememberPhoto = false
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(8.dp),
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.photo_discard))
+                            }
                         }
                     }
-                }
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    label = { Text(stringResource(captionLabel(photo != null, rememberPhoto))) },
-                    leadingIcon = { EmojiButton { value = value.insert(it) } },
-                    supportingText = when {
-                        photo == null -> {
-                            // With an amount the text is one item: no comma hint then.
-                            { Text(stringResource(if (amount.isBlank()) R.string.dialog_add_supporting else R.string.amount_hint)) }
-                        }
-                        captionMissing -> {
-                            { Text(stringResource(R.string.photo_caption_missing)) }
-                        }
-                        else -> null
-                    },
-                    isError = captionMissing,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Done,
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { if (canSubmit) submit() }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focus),
-                )
-                if (completions.isNotEmpty()) {
-                    CompletionRow(completions) { word ->
-                        val text = WordSuggestions.complete(value.text, word)
-                        value = TextFieldValue(text, TextRange(text.length))
-                        if (!processing) submit()
-                    }
-                }
-                AmountField(amount, onChange = { amount = it })
-                if (photo != null) {
-                    RememberPhotoRow(checked = rememberPhoto, onCheckedChange = { rememberPhoto = it })
-                } else {
-                    if (suggestions.isNotEmpty()) {
-                        SuggestionRow(
-                            photos = suggestions,
-                            load = loadThumb,
-                            onPick = {
-                                onAddFromLibrary(it)
-                                onDismiss()
-                            },
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                // No camera app: nothing to do, the gallery still works.
-                                try {
-                                    camera.launch(captureUri)
-                                } catch (e: ActivityNotFoundException) {
-                                }
-                            },
-                            enabled = !processing,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(painterResource(R.drawable.ic_camera), contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.photo_camera))
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                gallery.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                                )
-                            },
-                            enabled = !processing,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(painterResource(R.drawable.ic_image), contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.photo_gallery))
-                        }
-                    }
-                }
-                if (processing) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-                if (unreadable) {
-                    Text(
-                        stringResource(R.string.photo_unreadable),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = { value = it },
+                        label = { Text(stringResource(captionLabel(photo != null, rememberPhoto))) },
+                        leadingIcon = { EmojiButton { value = value.insert(it) } },
+                        supportingText = when {
+                            photo == null -> {
+                                // With an amount the text is one item: no comma hint then.
+                                { Text(stringResource(if (amount.isBlank()) R.string.dialog_add_supporting else R.string.amount_hint)) }
+                            }
+                            captionMissing -> {
+                                { Text(stringResource(R.string.photo_caption_missing)) }
+                            }
+                            else -> null
+                        },
+                        isError = captionMissing,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { if (canSubmit) submit() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focus),
                     )
+                    if (completions.isNotEmpty()) {
+                        CompletionRow(completions) { word ->
+                            val text = WordSuggestions.complete(value.text, word)
+                            value = TextFieldValue(text, TextRange(text.length))
+                            if (!processing) submit()
+                        }
+                    }
+                    AmountField(amount, onChange = { amount = it })
+                    if (photo != null) {
+                        RememberPhotoRow(checked = rememberPhoto, onCheckedChange = { rememberPhoto = it })
+                    } else {
+                        if (suggestions.isNotEmpty()) {
+                            SuggestionRow(
+                                photos = suggestions,
+                                load = loadThumb,
+                                onPick = {
+                                    onAddFromLibrary(it)
+                                    onDismiss()
+                                },
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    // No camera app: nothing to do, the gallery still works.
+                                    try {
+                                        camera.launch(captureUri)
+                                    } catch (e: ActivityNotFoundException) {
+                                    }
+                                },
+                                enabled = !processing,
+                                modifier = Modifier.weight(1f),
+                            contentPadding = photoPadding,
+                            ) {
+                                Icon(painterResource(R.drawable.ic_camera), contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.photo_camera))
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    gallery.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                },
+                                enabled = !processing,
+                                modifier = Modifier.weight(1f),
+                            contentPadding = photoPadding,
+                            ) {
+                                Icon(painterResource(R.drawable.ic_image), contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.photo_gallery))
+                            }
+                        }
+                    }
+                    if (processing) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    if (unreadable) {
+                        Text(
+                            stringResource(R.string.photo_unreadable),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = submit, enabled = canSubmit) {
-                Text(stringResource(R.string.action_add))
+            LargerText(textScale) {
+                TextButton(onClick = submit, enabled = canSubmit) {
+                    Text(stringResource(R.string.action_add))
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.dialog_cancel))
+            LargerText(textScale) {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.dialog_cancel))
+                }
             }
         },
     )

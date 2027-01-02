@@ -5,6 +5,8 @@ internal class MemorySettings : AppSettings {
     override var defaultApiUrl = "https://one.example"
     override var userName = "Alex"
     override var swipeGestures = true
+    override var largeText = false
+    override var textSize = TextSize.LARGE
     override var followedLists = FollowedLists()
     override val apiUrl get() = followedLists.activeList?.identity?.apiUrl ?: defaultApiUrl
     override val listCode get() = followedLists.activeList?.identity?.code

@@ -17,7 +17,7 @@ import {
   confirmation,
 } from "./dom";
 import { emojiButton } from "./emoji-picker";
-import { lookControls } from "./look";
+import { lookControls, textSizeControls } from "./look";
 export function settings(c: Controller) {
   const d = dialog(c, text(c, "settings"));
   const f = el("form");
@@ -26,7 +26,12 @@ export function settings(c: Controller) {
   name.input.setAttribute("autocomplete", "nickname");
   const save = el("button", "button primary", text(c, "save"));
   save.type = "submit";
-  f.append(name.wrap, lookControls(c), el("div", "dialog-actions", save));
+  f.append(
+    name.wrap,
+    lookControls(c),
+    textSizeControls(c),
+    el("div", "dialog-actions", save),
+  );
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     if (!name.input.value.trim()) return;
@@ -191,6 +196,7 @@ function appInvitation(c: Controller, code: string): HTMLAnchorElement {
 export function itemDialog(c: Controller, images: SessionImages, item?: Item) {
   const generation = c.session;
   const d = dialog(c, text(c, item ? "edit" : "add"));
+  d.node.classList.add("item-dialog");
   const f = el("form");
   const value = field(
     text(c, "what"),

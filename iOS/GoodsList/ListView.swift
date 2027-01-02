@@ -29,6 +29,8 @@ enum ActiveSheet: Identifiable {
 struct GoodsListView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage("swipeGestures") private var swipeGestures = true
+    @AppStorage(TextSize.switchKey) private var largeText = false
+    @AppStorage(TextSize.sizeKey) private var textSize = TextSize.large.rawValue
     // Live reordering: the open items in their current drag order.
     @State private var dragId: Int?
     @State private var dragStart: [Int] = []
@@ -39,6 +41,9 @@ struct GoodsListView: View {
     @State private var renamedTitle = ""
     @State private var showDelete = false
 
+    /// 1 = usual size; large text enlarges the rows, the add button and the input masks.
+    private var textScale: CGFloat { TextSize.scale(on: largeText, size: textSize) }
+
     var body: some View {
         NavigationStack {
             List {
@@ -48,8 +53,9 @@ struct GoodsListView: View {
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
+            .environment(\.textScale, textScale)
             // Room below the last row so the add button never covers it.
-            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 84) }
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 84 * textScale) }
             .overlay(alignment: .bottomTrailing) { addButton }
             .overlay(alignment: .bottom) { undoNotice }
             .scrollDisabled(dragId != nil)
@@ -60,7 +66,7 @@ struct GoodsListView: View {
             .toolbarBackground(.visible, for: .navigationBar)
             .modifier(HeaderItems(leading: listMenu, cloud: cloudButton, settings: settingsButton))
             .sheet(item: $sheet) { active in
-                sheetContent(active)
+                sheetContent(active).environment(\.textScale, textScale)
             }
             .alert("Liste umbenennen", isPresented: $showRename) {
                 TextField("Listenname", text: $renamedTitle)
@@ -276,10 +282,10 @@ struct GoodsListView: View {
     private var addButton: some View {
         Button { sheet = .add } label: {
             Label("Hinzufügen", systemImage: "plus")
-                .font(.sans(.headline, .semibold))
+                .font(.sans(.headline, .semibold, scale: textScale))
                 .foregroundStyle(Palette.onAccent)
-                .padding(.horizontal, 22)
-                .padding(.vertical, 16)
+                .padding(.horizontal, 22 * textScale)
+                .padding(.vertical, 16 * textScale)
                 .background(Palette.accent, in: Capsule())
                 .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
         }
@@ -520,59 +526,127 @@ struct ItemRow: View {
     let remove: () -> Void
     let showPhoto: () -> Void
 
+    @Environment(\.textScale) private var scale
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// The two largest sizes put amount and author on lines of their own.
+    private var stacked: Bool { scale >= TextSize.larger.factor }
+    /// On an iPhone they leave no room beside the name either: the buttons get a line of their own and grow with it.
+    private var buttonsBelow: Bool { stacked && sizeClass == .compact }
+
     var body: some View {
-        HStack(spacing: 6) {
-            HStack(spacing: 12) {
-                badge
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.text)
-                        .font(.sans(.body, .semibold))
-                        .foregroundStyle(item.done ? Palette.muted : Palette.ink)
-                        .strikethrough(item.done)
-                    if let author = item.author, !author.isEmpty {
-                        Text("Hinzugefügt von \(author)")
-                            .font(.sans(.caption))
-                            .foregroundStyle(Palette.muted)
+        if scale == 1 {
+            HStack(spacing: 6) {
+                tapTarget {
+                    HStack(spacing: 12) {
+                        badge
+                        VStack(alignment: .leading, spacing: 2) {
+                            name
+                            author
+                        }
+                        Spacer(minLength: 0)
+                        amount
                     }
                 }
-                Spacer(minLength: 0)
-                if let amount = item.amount {
-                    Text(amount)
-                        .font(.sans(.subheadline, .semibold))
-                        .foregroundStyle(item.done ? Palette.muted : Palette.accentText)
-                        .lineLimit(1)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 3)
-                        .overlay(Capsule().stroke(item.done ? Palette.line : Palette.accent))
-                }
+                buttons(scale: 1)
             }
-            .contentShape(Rectangle())
-            .onTapGesture { toggle() }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-
-            iconButton("pencil", label: "Bearbeiten", action: edit)
-            iconButton("trash", label: "Löschen", action: remove)
-            if showsHandle {
-                Image(systemName: "line.3.horizontal")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 36, height: 40)
-                    .contentShape(Rectangle())
-                    .highPriorityGesture(
-                        DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                            .onChanged { onDrag($0.translation.height) }
-                            .onEnded { _ in onDrop() }
-                    )
-                    .accessibilityLabel("Verschieben")
+        } else {
+            // Large text: the name keeps the whole line, amount and author follow below it.
+            VStack(alignment: .trailing, spacing: 0) {
+                HStack(spacing: 6) {
+                    tapTarget {
+                        HStack(spacing: 12) {
+                            badge
+                            VStack(alignment: .leading, spacing: 6) {
+                                name
+                                if stacked {
+                                    amount
+                                    author
+                                } else {
+                                    ViewThatFits(in: .horizontal) {
+                                        HStack(spacing: 8) {
+                                            amount
+                                            author
+                                        }
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            amount
+                                            author
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    if !buttonsBelow { buttons(scale: 1) }
+                }
+                if buttonsBelow {
+                    HStack(spacing: 6) { buttons(scale: 1 + (scale - 1) / 2) }
+                }
             }
         }
     }
 
-    private func iconButton(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    /// Tap = check off / back on; VoiceOver reads badge, name and amount as one button.
+    private func tapTarget(@ViewBuilder _ content: () -> some View) -> some View {
+        content()
+            .contentShape(Rectangle())
+            .onTapGesture { toggle() }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+    }
+
+    private var name: some View {
+        Text(item.text)
+            .font(.sans(.body, .semibold, scale: scale))
+            .foregroundStyle(item.done ? Palette.muted : Palette.ink)
+            .strikethrough(item.done)
+    }
+
+    @ViewBuilder private var author: some View {
+        if let author = item.author, !author.isEmpty {
+            Text("Hinzugefügt von \(author)")
+                .font(.sans(.caption, scale == 1 ? .regular : .medium, scale: scale))
+                .foregroundStyle(Palette.muted)
+        }
+    }
+
+    @ViewBuilder private var amount: some View {
+        if let amount = item.amount {
+            Text(amount)
+                .font(.sans(.subheadline, .semibold, scale: scale))
+                .foregroundStyle(item.done ? Palette.muted : Palette.accentText)
+                .lineLimit(1)
+                .padding(.horizontal, 10 * scale)
+                .padding(.vertical, 3 * scale)
+                .overlay(Capsule().stroke(item.done ? Palette.line : Palette.accent))
+        }
+    }
+
+    @ViewBuilder private func buttons(scale: CGFloat) -> some View {
+        iconButton("pencil", label: "Bearbeiten", scale: scale, action: edit)
+        iconButton("trash", label: "Löschen", scale: scale, action: remove)
+        if showsHandle {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(.body, scale: scale))
+                .foregroundStyle(.secondary)
+                .frame(width: 36 * scale, height: 40 * scale)
+                .contentShape(Rectangle())
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                        .onChanged { onDrag($0.translation.height) }
+                        .onEnded { _ in onDrop() }
+                )
+                .accessibilityLabel("Verschieben")
+        }
+    }
+
+    private func iconButton(_ symbol: String, label: LocalizedStringKey, scale: CGFloat, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
+                .font(.system(.body, scale: scale))
                 .foregroundStyle(.secondary)
-                .frame(width: 36, height: 40)
+                .frame(width: 36 * scale, height: 40 * scale)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
@@ -581,21 +655,21 @@ struct ItemRow: View {
 
     @ViewBuilder private var badge: some View {
         if let photo = item.photo {
-            PhotoThumb(name: photo.name, useThumb: true, size: 52)
+            PhotoThumb(name: photo.name, useThumb: true, size: 52 * scale)
                 .onTapGesture { showPhoto() }
                 .accessibilityLabel("Foto ansehen")
                 .accessibilityAddTraits(.isButton)
         } else if item.done {
             Image(systemName: "checkmark")
-                .font(.headline)
+                .font(.system(.headline, scale: scale))
                 .foregroundStyle(Palette.onButton)
-                .frame(width: 44, height: 44)
+                .frame(width: 44 * scale, height: 44 * scale)
                 .background(Palette.button, in: Circle())
         } else {
             // No emoji known: first letter, so the column stays aligned.
             Text(item.emoji.flatMap { $0.isEmpty ? nil : $0 } ?? String(item.text.prefix(1)).uppercased())
-                .font(.title3)
-                .frame(width: 44, height: 44)
+                .font(.system(.title3, scale: scale))
+                .frame(width: 44 * scale, height: 44 * scale)
                 .background(Palette.soft, in: Circle())
         }
     }
@@ -607,6 +681,7 @@ struct AddItemSheet: View {
     @Environment(\.dismiss) private var dismiss
     let openPhoto: () -> Void
     let openLibrary: () -> Void
+    @Environment(\.textScale) private var scale
     @State private var text = ""
     @State private var amount = ""
     @State private var showEmoji = false
@@ -622,10 +697,10 @@ struct AddItemSheet: View {
                             .submitLabel(.done)
                             .focused($focused)
                             .onSubmit { add() }
-                        Button { showEmoji = true } label: { Image(systemName: "face.smiling").font(.title3) }
+                        Button { showEmoji = true } label: { Image(systemName: "face.smiling").font(.system(.title3, scale: scale)) }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Emoji einfügen")
-                        Button { openPhoto() } label: { Image(systemName: "camera").font(.title3) }
+                        Button { openPhoto() } label: { Image(systemName: "camera").font(.system(.title3, scale: scale)) }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Foto hinzufügen")
                     }
@@ -646,6 +721,7 @@ struct AddItemSheet: View {
                     }
                 }
             }
+            .font(.sans(.body, scale: scale))
             .navigationTitle("Artikel hinzufügen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -676,9 +752,9 @@ struct AddItemSheet: View {
                             text = Suggestions.apply(word.word, to: text)
                         } label: {
                             Text(((word.emoji ?? "") + " " + word.word).trimmed)
-                                .font(.sans(.subheadline))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
+                                .font(.sans(.subheadline, scale: scale))
+                                .padding(.horizontal, 12 * scale)
+                                .padding(.vertical, 6 * scale)
                                 .background(.thinMaterial, in: Capsule())
                         }
                         .buttonStyle(.borderless)
@@ -701,6 +777,7 @@ struct ItemEditSheet: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     let item: ShoppingItem
+    @Environment(\.textScale) private var scale
     @State private var text = ""
     @State private var amount = ""
     @State private var showEmoji = false
@@ -723,7 +800,7 @@ struct ItemEditSheet: View {
                 Section {
                     HStack {
                         TextField("Artikel", text: $text)
-                        Button { showEmoji = true } label: { Image(systemName: "face.smiling").font(.title3) }
+                        Button { showEmoji = true } label: { Image(systemName: "face.smiling").font(.system(.title3, scale: scale)) }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Emoji einfügen")
                     }
@@ -734,6 +811,7 @@ struct ItemEditSheet: View {
                 if model.listsOnActiveServer.count > 1 { listSection }
                 if item.photo != nil { photoSection }
             }
+            .font(.sans(.body, scale: scale))
             .navigationTitle("Artikel bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
@@ -799,6 +877,7 @@ struct ItemEditSheet: View {
 /// Optional amount with quick-select units: a tap appends the unit, another unit replaces it.
 struct AmountSection: View {
     @Binding var amount: String
+    @Environment(\.textScale) private var scale
 
     var body: some View {
         Section("Menge (optional)") {
@@ -812,9 +891,9 @@ struct AmountSection: View {
                     ForEach(Amount.units, id: \.self) { unit in
                         Button { amount = Amount.withUnit(amount, unit) } label: {
                             Text(unit)
-                                .font(.sans(.subheadline))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
+                                .font(.sans(.subheadline, scale: scale))
+                                .padding(.horizontal, 12 * scale)
+                                .padding(.vertical, 6 * scale)
                                 .background(.thinMaterial, in: Capsule())
                         }
                         .buttonStyle(.borderless)

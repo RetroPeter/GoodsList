@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -32,7 +33,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,6 +58,7 @@ import de.retropeter.goodslist.AppError
 import de.retropeter.goodslist.LOCAL_SERVER
 import de.retropeter.goodslist.R
 import de.retropeter.goodslist.ShareLinks
+import de.retropeter.goodslist.TextSize
 
 /** User name, default server for new lists and app options; saved lists keep their own server. */
 @Composable
@@ -71,6 +72,10 @@ fun SettingsScreen(
     onBack: () -> Unit,
     swipeGestures: Boolean,
     onSwipeGestures: (Boolean) -> Unit,
+    largeText: Boolean,
+    onLargeText: (Boolean) -> Unit,
+    textSize: TextSize,
+    onTextSize: (TextSize) -> Unit,
     lookControls: @Composable (spelledOut: Boolean) -> Unit,
     listName: String,
     listCode: String?,
@@ -113,6 +118,15 @@ fun SettingsScreen(
             NameField(name, onName = { name = it })
             lookControls(true)
             SwitchRow(R.string.settings_swipe_title, R.string.settings_swipe_hint, swipeGestures, onSwipeGestures)
+            SwitchRow(R.string.settings_large_text_title, R.string.settings_large_text_hint, largeText, onLargeText)
+            if (largeText) {
+                Segmented(
+                    options = TextSize.entries.map { it to stringResource(it.label) },
+                    selected = textSize,
+                    onSelect = onTextSize,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
         TitledCard(R.string.settings_group_server) {
             SwitchRow(R.string.settings_server_title, R.string.settings_server_hint, useServer, { useServer = it }, enabled = !busy)
@@ -257,6 +271,13 @@ internal fun BusyAndError(busy: Boolean, error: AppError?) {
         )
     }
 }
+
+private val TextSize.label: Int
+    get() = when (this) {
+        TextSize.LARGE -> R.string.text_size_large
+        TextSize.LARGER -> R.string.text_size_larger
+        TextSize.HUGE -> R.string.text_size_huge
+    }
 
 @Composable
 private fun SwitchRow(title: Int, hint: Int, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {

@@ -44,13 +44,19 @@ extension Font {
         .custom("Fraunces-SemiBold", size: size, relativeTo: style)
     }
 
-    static func sans(_ style: Font.TextStyle, _ weight: Font.Weight = .regular) -> Font {
+    /// [scale]: large text multiplies the size; it still follows Dynamic Type.
+    static func sans(_ style: Font.TextStyle, _ weight: Font.Weight = .regular, scale: CGFloat = 1) -> Font {
         let name = switch weight {
         case .semibold, .bold, .heavy, .black: "InstrumentSans-SemiBold"
         case .medium: "InstrumentSans-Medium"
         default: "InstrumentSans-Regular"
         }
-        return .custom(name, size: baseSize(style), relativeTo: style)
+        return .custom(name, size: baseSize(style) * scale, relativeTo: style)
+    }
+
+    /// System font for symbols and emoji beside large text; at scale 1 the plain text style.
+    static func system(_ style: Font.TextStyle, scale: CGFloat) -> Font {
+        scale == 1 ? .system(style) : .system(size: baseSize(style) * scale, weight: style == .headline ? .semibold : .regular)
     }
 
     /// Default point sizes of the text styles at the standard Dynamic Type size.
@@ -128,6 +134,40 @@ struct AppearanceControl: View {
 
     var body: some View {
         Segmented(options: Appearance.allCases, selected: $appearance) { Text($0.label) }
+    }
+}
+
+extension TextSize {
+    var label: LocalizedStringKey {
+        switch self {
+        case .large: "Groß"
+        case .larger: "Sehr groß"
+        case .huge: "Riesig"
+        }
+    }
+}
+
+/// The three sizes of the large text; the settings show it while the switch is on.
+struct TextSizeControl: View {
+    @AppStorage(TextSize.sizeKey) private var size = TextSize.large.rawValue
+
+    var body: some View {
+        Segmented(options: TextSize.allCases, selected: Binding(
+            get: { TextSize(rawValue: size) ?? .large },
+            set: { size = $0.rawValue }
+        )) { Text($0.label) }
+    }
+}
+
+private struct TextScaleKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 1
+}
+
+extension EnvironmentValues {
+    /// 1 = usual size; large text multiplies the list rows, the input mask and the add button by this.
+    var textScale: CGFloat {
+        get { self[TextScaleKey.self] }
+        set { self[TextScaleKey.self] = newValue }
     }
 }
 

@@ -15,6 +15,14 @@ class SettingsStore(
         get() = prefs.getBoolean("swipe_gestures", true)
         set(value) = prefs.edit { putBoolean("swipe_gestures", value) }
 
+    override var largeText: Boolean
+        get() = prefs.getBoolean("large_text", false)
+        set(value) = prefs.edit { putBoolean("large_text", value) }
+
+    override var textSize: TextSize
+        get() = prefs.getString("text_size", null).let { saved -> TextSize.entries.firstOrNull { it.name == saved } } ?: TextSize.LARGE
+        set(value) = prefs.edit { putString("text_size", value.name) }
+
     override var defaultApiUrl: String
         get() = prefs.getString("api_url", null).orEmpty()
         set(value) = prefs.edit { putString("api_url", value) }

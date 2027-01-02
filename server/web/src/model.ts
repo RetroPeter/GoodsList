@@ -41,11 +41,16 @@ export interface Membership {
 export type Language = "de" | "en";
 export type Appearance = "system" | "light" | "dark";
 export const APPEARANCES: Appearance[] = ["system", "light", "dark"];
+/** Sizes of the large text; switched off, everything keeps its usual size. */
+export type TextSize = "large" | "larger" | "huge";
+export const TEXT_SIZES: TextSize[] = ["large", "larger", "huge"];
 export interface Preferences {
   version: 1;
   author: string;
   language: Language;
   appearance: Appearance;
+  largeText: boolean;
+  textSize: TextSize;
   memberships: Membership[];
   activeCode: string | null;
   recentEmojis: string[];

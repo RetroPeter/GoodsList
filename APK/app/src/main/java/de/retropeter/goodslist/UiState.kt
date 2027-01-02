@@ -102,6 +102,8 @@ data class UiState(
     val apiUrl: String,
     val userName: String,
     val swipeGestures: Boolean = true,
+    val largeText: Boolean = false,
+    val textSize: TextSize = TextSize.LARGE,
     /** Normalized code of the open list. */
     val code: String? = null,
     val name: String = "",
@@ -135,6 +137,9 @@ data class UiState(
 ) {
     /** The open list (or, without one, the default) lives only on this phone. */
     val isLocal: Boolean get() = apiUrl == LOCAL_SERVER
+
+    /** 1 = usual size; large text multiplies list, input mask and add button by this. */
+    val textScale: Float get() = if (largeText) textSize.factor else 1f
 
     /**
      * Where lists kept only on this phone can move: the configured server,

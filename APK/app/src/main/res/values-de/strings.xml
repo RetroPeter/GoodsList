@@ -220,6 +220,11 @@ Gültig: %3$s – %4$s</string>
     <string name="transfer_photo_hint">Foto auf der Zielliste merken. Die Fotobibliothek der bisherigen Liste bleibt erhalten.</string>
     <string name="settings_swipe_title">Wischgesten</string>
     <string name="settings_swipe_hint">Nach links wischen löscht, nach rechts wischen bearbeitet</string>
+    <string name="settings_large_text_title">Große Schrift</string>
+    <string name="settings_large_text_hint">Für Liste, Eingabe und Hinzufügen</string>
+    <string name="text_size_large">Groß</string>
+    <string name="text_size_larger">Sehr groß</string>
+    <string name="text_size_huge">Riesig</string>
     <string name="action_edit">Bearbeiten</string>
     <string name="settings_list_code">Listen-Code</string>
     <string name="settings_offline">Ohne Server nutzen</string>

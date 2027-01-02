@@ -53,6 +53,8 @@ class GoodsListViewModel(
             apiUrl = store.apiUrl,
             userName = store.userName,
             swipeGestures = store.swipeGestures,
+            largeText = store.largeText,
+            textSize = store.textSize,
             code = store.listCode,
             name = store.listName,
             words = store.cachedWords(store.apiUrl)?.words.orEmpty(),
@@ -162,6 +164,16 @@ class GoodsListViewModel(
     fun setSwipeGestures(enabled: Boolean) {
         store.swipeGestures = enabled
         _state.update { it.copy(swipeGestures = enabled) }
+    }
+
+    fun setLargeText(enabled: Boolean) {
+        store.largeText = enabled
+        _state.update { it.copy(largeText = enabled) }
+    }
+
+    fun setTextSize(size: TextSize) {
+        store.textSize = size
+        _state.update { it.copy(textSize = size) }
     }
 
     /**

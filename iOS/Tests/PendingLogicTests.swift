@@ -314,6 +314,15 @@ final class AmountTests: XCTestCase {
         XCTAssertEqual(Amount.change("", old: "2 kg"), "")
     }
 
+    func testLargeTextIsOffAtFirstAndKeepsTheSize() {
+        XCTAssertEqual(TextSize.scale(on: false, size: "huge"), 1)
+        XCTAssertEqual(TextSize.scale(on: true, size: "large"), 1.25)
+        XCTAssertEqual(TextSize.scale(on: true, size: "larger"), 1.5)
+        XCTAssertEqual(TextSize.scale(on: true, size: "huge"), 1.75)
+        // An unknown saved value falls back to the first size.
+        XCTAssertEqual(TextSize.scale(on: true, size: "giant"), 1.25)
+    }
+
     func testTheUnitsFollowTheLanguageOfTheApp() {
         let saved = UserDefaults.standard.string(forKey: AppLanguage.storageKey)
         defer { UserDefaults.standard.set(saved, forKey: AppLanguage.storageKey) }

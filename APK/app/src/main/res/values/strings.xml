@@ -220,6 +220,11 @@ Valid: %3$s – %4$s</string>
     <string name="transfer_photo_hint">Remember the photo on the destination list. The original list keeps its photo library.</string>
     <string name="settings_swipe_title">Swipe gestures</string>
     <string name="settings_swipe_hint">Swipe left to delete, swipe right to edit</string>
+    <string name="settings_large_text_title">Large text</string>
+    <string name="settings_large_text_hint">For the list, the input and the add button</string>
+    <string name="text_size_large">Large</string>
+    <string name="text_size_larger">Very large</string>
+    <string name="text_size_huge">Huge</string>
     <string name="action_edit">Edit</string>
     <string name="settings_list_code">List code</string>
     <string name="settings_offline">Use without a server</string>

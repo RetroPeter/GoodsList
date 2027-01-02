@@ -175,3 +175,67 @@ test("info dialog names the version and links the source", async ({ page }) => {
     "https://github.com/RetroPeter/GoodsList",
   );
 });
+test("large text enlarges rows, add bar and item dialog and survives a reload", async ({
+  page,
+  request,
+}) => {
+  const created = await request.post("/lists", { data: { name: "Groß" } });
+  const { code } = await created.json();
+  await request.post("/items", {
+    headers: { "X-GoodsList-List": code },
+    data: { text: "Tomaten", amount: "500 g", author: "Anna" },
+  });
+  await page.goto("/#" + code);
+  await page.getByLabel("Dein Name").fill("Anna");
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const row = page.locator(".list-content > .items > .item");
+  await expect(row).toHaveCount(1);
+  const height = async (selector: string) => {
+    const node = page.locator(selector).first();
+    await expect(node).toBeVisible();
+    return (await node.boundingBox())!.height;
+  };
+  const before = {
+    text: await height(".item-text"),
+    add: await height(".add-area input"),
+  };
+
+  await page.getByRole("button", { name: "Einstellungen" }).first().click();
+  const settings = page.getByRole("dialog", { name: "Einstellungen" });
+  // Switched off, there is nothing to choose from.
+  await expect(settings.getByRole("button", { name: "Riesig" })).toHaveCount(0);
+  await settings.getByRole("switch", { name: /Große Schrift/ }).check();
+  await expect(page.locator("html")).toHaveAttribute("data-text", "large");
+  await settings.getByRole("button", { name: "Riesig", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-text", "huge");
+  await settings.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Whole pixels: the browser rounds the enlarged line to the pixel grid.
+  for (const [selector, was] of [
+    [".item-text", before.text],
+    [".add-area input", before.add],
+  ] as const) {
+    const grown = (await height(selector)) / was;
+    expect(grown).toBeGreaterThan(1.65);
+    expect(grown).toBeLessThan(1.85);
+  }
+  // The amount sits below the name instead of beside it.
+  const name = (await row.locator(".item-text").boundingBox())!;
+  const amount = (await row.locator(".item-amount").boundingBox())!;
+  expect(amount.y).toBeGreaterThanOrEqual(name.y + name.height);
+  await row.getByRole("button", { name: /bearbeiten/i }).click();
+  const zoom = await page
+    .locator(".item-dialog .dialog-body")
+    .evaluate((node) => getComputedStyle(node).zoom);
+  expect(Number(zoom)).toBe(1.75);
+  await page.keyboard.press("Escape");
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-text", "huge");
+  await page.getByRole("button", { name: "Einstellungen" }).first().click();
+  await settings.getByRole("switch", { name: /Große Schrift/ }).uncheck();
+  await expect(page.locator("html")).not.toHaveAttribute("data-text");
+});

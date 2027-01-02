@@ -8,7 +8,6 @@ import type {
   Item,
   LibraryPhoto,
   Language,
-  Appearance,
   BundleList,
   Membership,
 } from "./model";
@@ -125,8 +124,12 @@ export class Controller {
     };
     this.save();
   }
-  /** Language and light/dark look, changeable before a name is set. */
-  look(change: { language?: Language; appearance?: Appearance }) {
+  /** Language, light/dark look and text size; none of them needs a name. */
+  look(
+    change: Partial<
+      Pick<Preferences, "language" | "appearance" | "largeText" | "textSize">
+    >,
+  ) {
     this.prefs = { ...this.prefs, ...change };
     this.save();
   }

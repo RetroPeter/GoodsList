@@ -118,11 +118,13 @@ fun GoodsListScreen(
         },
         floatingActionButton = {
             if (!state.connecting) {
-                ExtendedFloatingActionButton(
-                    onClick = { editor = Editor.Add },
-                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.action_add)) },
-                )
+                Enlarged(state.textScale) {
+                    ExtendedFloatingActionButton(
+                        onClick = { editor = Editor.Add },
+                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        text = { Text(stringResource(R.string.action_add)) },
+                    )
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -174,7 +176,8 @@ fun GoodsListScreen(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
                         // Bottom padding: the FAB must not cover the last row.
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+                        // The bottom keeps the last row clear of the add button, which grows with large text.
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp * state.textScale),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(open, key = { it.id }) { item ->
@@ -186,6 +189,7 @@ fun GoodsListScreen(
                                     onEdit = { editor = Editor.Edit(item) },
                                     onOpenPhoto = { editor = Editor.Photo(item) },
                                     swipe = state.swipeGestures,
+                                    textScale = state.textScale,
                                     elevation = elevation,
                                     handle = {
                                         DragHandle(
@@ -229,6 +233,7 @@ fun GoodsListScreen(
                                     onEdit = { editor = Editor.Edit(item) },
                                     onOpenPhoto = { editor = Editor.Photo(item) },
                                     swipe = state.swipeGestures,
+                                    textScale = state.textScale,
                                     modifier = Modifier.animateItem(),
                                 )
                             }
@@ -243,6 +248,7 @@ fun GoodsListScreen(
     when (val e = editor) {
         null -> Unit
         Editor.Add -> AddDialog(
+            textScale = state.textScale,
             words = state.words,
             library = state.photos,
             loadThumb = vm::thumbnail,

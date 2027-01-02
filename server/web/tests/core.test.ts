@@ -60,6 +60,22 @@ describe("storage", () => {
     s.setItem(a.key, "{");
     expect(a.load().memberships).toEqual([]);
   });
+  it("keeps the large text and falls back on unknown values", () => {
+    const m = new Map<string, string>();
+    const s = {
+      getItem: (k: string) => m.get(k) || null,
+      setItem: (k: string, v: string) => m.set(k, v),
+    };
+    const store = new StorageStore(new URL("https://x/"), s);
+    expect(store.load()).toMatchObject({ largeText: false, textSize: "large" });
+    store.save({ ...defaults(), largeText: true, textSize: "huge" });
+    expect(store.load()).toMatchObject({ largeText: true, textSize: "huge" });
+    s.setItem(
+      store.key,
+      JSON.stringify({ ...defaults(), largeText: "yes", textSize: "giant" }),
+    );
+    expect(store.load()).toMatchObject({ largeText: false, textSize: "large" });
+  });
   it("reports storage failure without changing caller data", () => {
     const s = new StorageStore(new URL("https://x/"), {
       getItem: () => {

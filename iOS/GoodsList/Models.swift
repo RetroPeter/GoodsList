@@ -174,3 +174,24 @@ struct TransferRequest: Encodable {
 struct APIErrorBody: Decodable {
     let detail: String?
 }
+
+/// Sizes of the large text; `factor` is how much the list rows, the input mask and the add button grow.
+enum TextSize: String, CaseIterable {
+    case large, larger, huge
+
+    static let switchKey = "largeText"
+    static let sizeKey = "textSize"
+
+    var factor: CGFloat {
+        switch self {
+        case .large: 1.25
+        case .larger: 1.5
+        case .huge: 1.75
+        }
+    }
+
+    /// 1 = usual size. The chosen size is kept while the switch is off.
+    static func scale(on: Bool, size: String) -> CGFloat {
+        on ? (TextSize(rawValue: size) ?? .large).factor : 1
+    }
+}

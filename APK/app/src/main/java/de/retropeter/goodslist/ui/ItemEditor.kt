@@ -56,67 +56,76 @@ internal fun ItemEditor(
     val selected = state.followedLists.firstOrNull { it.identity == target }
         ?: FollowedList(source, state.name)
     val valid = !state.transferBusy && (value.text.isNotBlank() || item.photo != null && !keepPhoto)
+    val textScale = state.textScale
     AlertDialog(
         onDismissRequest = { if (!state.transferBusy) onDismiss() },
-        title = { Text(stringResource(R.string.dialog_edit_title)) },
+        title = { LargerText(textScale.eased(TITLE_SHARE)) { Text(stringResource(R.string.dialog_edit_title)) } },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { next ->
-                        if (next.text.length <= GoodsListViewModel.MAX_TEXT_LENGTH || next.text.length < value.text.length) value = next
-                    },
-                    enabled = !state.transferBusy,
-                    leadingIcon = { EmojiButton { emoji ->
-                        val next = value.insert(emoji)
-                        if (next.text.length <= GoodsListViewModel.MAX_TEXT_LENGTH) value = next
-                    } },
-                    label = { Text(stringResource(R.string.dialog_field_label)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                AmountField(amount, onChange = { amount = it }, enabled = !state.transferBusy)
-                if (item.photo != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = keepPhoto, onCheckedChange = { keepPhoto = it }, enabled = !state.transferBusy)
-                        Text(stringResource(R.string.photo_remember))
+            LargerText(textScale) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = value,
+                        onValueChange = { next ->
+                            if (next.text.length <= GoodsListViewModel.MAX_TEXT_LENGTH || next.text.length < value.text.length) value = next
+                        },
+                        enabled = !state.transferBusy,
+                        leadingIcon = { EmojiButton { emoji ->
+                            val next = value.insert(emoji)
+                            if (next.text.length <= GoodsListViewModel.MAX_TEXT_LENGTH) value = next
+                        } },
+                        label = { Text(stringResource(R.string.dialog_field_label)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    AmountField(amount, onChange = { amount = it }, enabled = !state.transferBusy)
+                    if (item.photo != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = keepPhoto, onCheckedChange = { keepPhoto = it }, enabled = !state.transferBusy)
+                            Text(stringResource(R.string.photo_remember))
+                        }
+                        if (moving) Text(stringResource(R.string.transfer_photo_hint), style = MaterialTheme.typography.bodySmall)
                     }
-                    if (moving) Text(stringResource(R.string.transfer_photo_hint), style = MaterialTheme.typography.bodySmall)
-                }
-                Column {
-                    Text(stringResource(R.string.transfer_list_label), style = MaterialTheme.typography.labelMedium)
-                    OutlinedButton(onClick = { expanded = true }, enabled = !state.transferBusy, modifier = Modifier.fillMaxWidth()) {
-                        Text(selected.name, modifier = Modifier.weight(1f))
-                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                    }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        state.followedLists.forEach { list ->
-                            val local = list.identity.apiUrl == state.apiUrl
-                            DropdownMenuItem(
-                                text = { Column {
-                                    Text(list.name)
-                                    if (!local || needsServerSubtitle(list, state.followedLists))
-                                        Text(serverText(list.identity.apiUrl), style = MaterialTheme.typography.bodySmall)
-                                } },
-                                // Moving needs the server; lists only on this phone keep their items.
-                                enabled = list.identity == source || (local && !state.isLocal),
-                                onClick = { target = list.identity; expanded = false },
-                            )
+                    Column {
+                        Text(stringResource(R.string.transfer_list_label), style = MaterialTheme.typography.labelMedium)
+                        OutlinedButton(onClick = { expanded = true }, enabled = !state.transferBusy, modifier = Modifier.fillMaxWidth()) {
+                            Text(selected.name, modifier = Modifier.weight(1f))
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                        }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            state.followedLists.forEach { list ->
+                                val local = list.identity.apiUrl == state.apiUrl
+                                DropdownMenuItem(
+                                    text = { Column {
+                                        Text(list.name)
+                                        if (!local || needsServerSubtitle(list, state.followedLists))
+                                            Text(serverText(list.identity.apiUrl), style = MaterialTheme.typography.bodySmall)
+                                    } },
+                                    // Moving needs the server; lists only on this phone keep their items.
+                                    enabled = list.identity == source || (local && !state.isLocal),
+                                    onClick = { target = list.identity; expanded = false },
+                                )
+                            }
                         }
                     }
+                    if (state.followedLists.any { it.identity.apiUrl != state.apiUrl })
+                        Text(stringResource(R.string.transfer_other_server), style = MaterialTheme.typography.bodySmall)
+                    if (state.transferBusy) Text(stringResource(R.string.transfer_busy))
+                    state.transferError?.let { Text(errorText(it), color = MaterialTheme.colorScheme.error) }
                 }
-                if (state.followedLists.any { it.identity.apiUrl != state.apiUrl })
-                    Text(stringResource(R.string.transfer_other_server), style = MaterialTheme.typography.bodySmall)
-                if (state.transferBusy) Text(stringResource(R.string.transfer_busy))
-                state.transferError?.let { Text(errorText(it), color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(value.text.trim(), amount, item.photo?.let { keepPhoto }, selected) }, enabled = valid) {
-                Text(stringResource(if (moving) R.string.transfer_action else R.string.dialog_save))
+            LargerText(textScale) {
+                TextButton(onClick = { onConfirm(value.text.trim(), amount, item.photo?.let { keepPhoto }, selected) }, enabled = valid) {
+                    Text(stringResource(if (moving) R.string.transfer_action else R.string.dialog_save))
+                }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !state.transferBusy) { Text(stringResource(R.string.dialog_cancel)) } },
+        dismissButton = {
+            LargerText(textScale) {
+                TextButton(onClick = onDismiss, enabled = !state.transferBusy) { Text(stringResource(R.string.dialog_cancel)) }
+            }
+        },
     )
 }

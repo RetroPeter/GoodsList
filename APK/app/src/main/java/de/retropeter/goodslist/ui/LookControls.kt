@@ -54,7 +54,7 @@ internal fun LookControls(look: Look, onLanguage: (Language) -> Unit, spelledOut
 
 /** One row of buttons, exactly one selected: navy when picked, no check mark. */
 @Composable
-private fun <T> Segmented(
+internal fun <T> Segmented(
     options: List<Pair<T, String>>,
     selected: T,
     onSelect: (T) -> Unit,

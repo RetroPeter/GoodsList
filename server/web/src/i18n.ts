@@ -5,6 +5,11 @@ const en = {
   appearanceSystem: "System",
   appearanceLight: "Light",
   appearanceDark: "Dark",
+  largeText: "Large text",
+  largeTextHint: "For the list, the input and the add button",
+  textLarge: "Large",
+  textLarger: "Very large",
+  textHuge: "Huge",
   tagline: "Shopping list",
   whoAreYou:
     "The shared shopping list for family and friends. What is your name?",
@@ -184,6 +189,11 @@ const de: Record<keyof typeof en, string> = {
   appearanceSystem: "System",
   appearanceLight: "Hell",
   appearanceDark: "Dunkel",
+  largeText: "Große Schrift",
+  largeTextHint: "Für Liste, Eingabe und Hinzufügen",
+  textLarge: "Groß",
+  textLarger: "Sehr groß",
+  textHuge: "Riesig",
   tagline: "Einkaufsliste",
   whoAreYou:
     "Die gemeinsame Einkaufsliste für Familie und Freunde. Wie heißt du?",

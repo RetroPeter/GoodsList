@@ -115,6 +115,11 @@
 "Alle entfernen" = "Remove all";
 "Verschieben" = "Move";
 "Wischgesten" = "Swipe gestures";
+"Große Schrift" = "Large text";
+"Für Liste, Eingabe und Hinzufügen" = "For the list, the input and the add button";
+"Groß" = "Large";
+"Sehr groß" = "Very large";
+"Riesig" = "Huge";
 "Nach links wischen löscht einen Artikel, nach rechts wischen bearbeitet ihn." = "Swipe left to delete an item, swipe right to edit it.";
 "Liste verlassen" = "Leave list";
 "Ohne Server nutzen" = "Use without a server";

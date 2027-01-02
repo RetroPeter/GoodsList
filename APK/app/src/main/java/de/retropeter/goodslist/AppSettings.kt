@@ -6,6 +6,9 @@ interface AppSettings {
     var userName: String
     /** Swipe left = delete, swipe right = edit; can be switched off. */
     var swipeGestures: Boolean
+    /** Large text on or off; [textSize] is kept while it is off. */
+    var largeText: Boolean
+    var textSize: TextSize
     var followedLists: FollowedLists
     val apiUrl: String
     val listCode: String?

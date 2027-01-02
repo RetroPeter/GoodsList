@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.2
+- Apps and web: New setting "Large text" with three sizes (large, very large, huge). It enlarges the list rows, the input mask and the add button.
+- The server itself is unchanged.
+
 ## 1.6.1
 
 - Apps and web: Two more quick-select units for the amount, "Glas" and "Flasche" (English "jar" and "bottle").

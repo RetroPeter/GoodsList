@@ -1,4 +1,9 @@
-import { APPEARANCES, type Membership, type Preferences } from "./model";
+import {
+  APPEARANCES,
+  TEXT_SIZES,
+  type Membership,
+  type Preferences,
+} from "./model";
 import { cleanBase, normalizeCode } from "./links";
 export const defaults = (): Preferences => ({
   version: 1,
@@ -9,6 +14,8 @@ export const defaults = (): Preferences => ({
       ? "de"
       : "en",
   appearance: "system",
+  largeText: false,
+  textSize: "large",
   memberships: [],
   activeCode: null,
   recentEmojis: [],
@@ -60,6 +67,8 @@ export class StorageStore {
         appearance: APPEARANCES.includes(p.appearance)
           ? p.appearance
           : "system",
+        largeText: p.largeText === true,
+        textSize: TEXT_SIZES.includes(p.textSize) ? p.textSize : "large",
         privacyHash: typeof p.privacyHash === "string" ? p.privacyHash : null,
       } as Preferences;
       for (const m of p.memberships) {

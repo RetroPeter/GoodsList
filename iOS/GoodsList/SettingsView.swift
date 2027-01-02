@@ -4,6 +4,7 @@ struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @AppStorage("swipeGestures") private var swipeGestures = true
+    @AppStorage(TextSize.switchKey) private var largeText = false
     @State private var author = ""
     @State private var showShare = false
     @State private var leaving: Membership?
@@ -85,6 +86,21 @@ struct SettingsView: View {
                 }
             } icon: {
                 Image(systemName: "hand.draw")
+            }
+            Label {
+                VStack(alignment: .leading, spacing: 10) {
+                    Toggle(isOn: $largeText) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Große Schrift")
+                            Text("Für Liste, Eingabe und Hinzufügen")
+                                .font(.sans(.footnote))
+                                .foregroundStyle(Palette.muted)
+                        }
+                    }
+                    if largeText { TextSizeControl().frame(maxWidth: 320) }
+                }
+            } icon: {
+                Image(systemName: "textformat.size")
             }
         } header: {
             FormHeader("Persönlich")
