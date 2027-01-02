@@ -192,11 +192,18 @@ test("large text enlarges rows, add bar and item dialog and survives a reload", 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const row = page.locator(".list-content > .items > .item");
   await expect(row).toHaveCount(1);
-  const height = async (selector: string) => {
-    const node = page.locator(selector).first();
-    await expect(node).toBeVisible();
-    return (await node.boundingBox())!.height;
+  // The list is redrawn on every change: measure again if the node was
+  // replaced in between.
+  const box = async (selector: string) => {
+    let value = { x: 0, y: 0, width: 0, height: 0 };
+    await expect(async () => {
+      const found = await page.locator(selector).first().boundingBox();
+      expect(found).not.toBeNull();
+      value = found!;
+    }).toPass();
+    return value;
   };
+  const height = async (selector: string) => (await box(selector)).height;
   const before = {
     text: await height(".item-text"),
     add: await height(".add-area input"),
@@ -223,8 +230,8 @@ test("large text enlarges rows, add bar and item dialog and survives a reload", 
     expect(grown).toBeLessThan(1.85);
   }
   // The amount sits below the name instead of beside it.
-  const name = (await row.locator(".item-text").boundingBox())!;
-  const amount = (await row.locator(".item-amount").boundingBox())!;
+  const name = await box(".item-text");
+  const amount = await box(".item-amount");
   expect(amount.y).toBeGreaterThanOrEqual(name.y + name.height);
   await row.getByRole("button", { name: /bearbeiten/i }).click();
   const zoom = await page
